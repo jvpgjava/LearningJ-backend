@@ -1,0 +1,40 @@
+# Identity Service
+
+[Arquitetura e critérios comuns](../../README.md). Java 27, Spring Boot, PostgreSQL, Flyway, Kafka, Keycloak. Porta 8081. Dono dos perfis e autorizações de negócio; Keycloak é dono de credenciais e sessões OIDC. Não implementar outro servidor OAuth nem armazenar senhas na aplicação.
+
+## Módulos e dados
+
+`profile`, `access`, `organization`, `invitation`, `audit`, todos hexagonais. Tabelas: user_profile (unique issuer+subject), role, permission, role_permission, grant (subject, role, scope_type, scope_id, starts_at, expires_at, revoked_at), creator_application, organization, membership, invitation (hash do token), audit_entry, outbox, inbox. Índices por usuário/escopo/status, optimistic locking, unicidade de concessão ativa. Auditoria append-only com retenção e acesso restrito.
+
+Roles padrão: STUDENT, TEACHER, RESEARCHER, AUTHOR, MENTOR, REVIEWER, MODERATOR, CONTENT_MANAGER, THEME_MANAGER, ORGANIZATION_ADMIN, ADMIN, SUPER_ADMIN. Roles são conjuntos editáveis de permissões; identificadores estáveis e catálogo de ações reconhecidas pelos serviços. Não permitir que UI invente ações executáveis. Escopos GLOBAL, ORGANIZATION, COURSE, TEAM. Revogação explícita e expiração. Permissões de curso como `course:create`, `course:edit`, `course:publish`, `material:upload`, `assessment:manage`, `research:publish`, `theme:publish`, `role:assign`; publicar e aprovar são distintos. Cada domínio valida propriedade/estado de recursos em seu próprio banco. ADMIN não ganha implicitamente acesso a documentos privados.
+
+## Contratos iniciais
+
+| Método | Rota | Política |
+|---|---|---|
+| GET/PATCH | /api/v1/me | próprio perfil; DTO com campos editáveis |
+| GET | /api/v1/me/permissions | permissões efetivas para UI, não prova de autorização |
+| POST/GET | /api/v1/creator-applications | próprio pedido / fila de revisor |
+| POST | /api/v1/creator-applications/{id}/decision | revisor autorizado, sem autoaprovação |
+| GET/POST/PATCH | /api/v1/admin/roles | gestão de roles, delegação limitada |
+| POST | /api/v1/admin/grants | atribuição auditada e escopada |
+| DELETE | /api/v1/admin/grants/{id} | revogação imediata |
+| GET/POST | /api/v1/organizations | visibilidade / criação autorizada |
+| POST | /api/v1/organizations/{id}/invitations | gestor da instituição |
+| POST | /api/v1/invitations/accept | destinatário, token único |
+| POST | /internal/v1/access/check | serviço autenticado, ator verificável, ação/escopo |
+
+Login, cadastro e reset por fluxos OIDC do Keycloak, não endpoints de senha customizados. `access/check` retorna decisão, revision e expiração; nega por padrão e não concede acesso ao objeto sem checagem pelo dono. Eventos identity.user.registered.v1 e identity.access.changed.v1.
+
+## Fases (em ordem)
+
+- [x] **ID01 — Fundação:** criar módulo Maven, perfis explícitos, Flyway, Problem Details, health privado, ArchUnit e pipeline. Aceite: `./mvnw clean verify` com banco real, arquitetura sem dependência de adapters. Implementado em 2026-12-11: `./mvnw clean verify` verde (15 testes; cobertura de linhas 0,93 e branches 0,88). Aceite com banco real pendente: o IT de Flyway (`OutboxMigrationIT`, outbox/inbox) não executou nesta VM — ver status no README raiz.
+- [ ] **ID02 — OIDC e perfil:** realm e clients separados web confidential / mobile public PKCE / serviços, login/registro/verificação/reset/MFA, sincronização idempotente de perfil no primeiro acesso autenticado; bloquear conta suspensa; logout/revogação. Aceite: JWT inválido, issuer/audience incorretos, expirado, sessão revogada e enumeração testados; sem segredos no repositório.
+- [ ] **ID03 — RBAC granular:** catálogo, role, grants com validade, decisão autoritativa, hierarquia de delegação, APIs administrativas e matriz de testes. Aceite: estudante não se promove; professor A não atua no curso B; grants expirados/revogados negados; tentativa concorrente não duplica grant.
+- [ ] **ID04 — Criadores e instituições:** pedidos de professor/pesquisador/autor, fila de revisão, justificativa, convite com expiração, escopos, grupos/equipes, aprovação/rejeição/revogação, notificação por evento. Aceite: convite reutilizado, autoaprovação e acesso entre organizações negados; perfil público não expõe documentos comprobatórios.
+- [ ] **ID05 — Auditoria e privacidade:** audit log de mudanças, trilha de decisão, paginação de usuários, filtros allowlist, exportação/exclusão/suspensão, processo idempotente entre serviços; retenção e minimização. Aceite: auditoria sem token/senha, acesso apenas autorizado, exclusão testada e contas suspensas não acessam recursos protegidos.
+- [ ] **ID06 — Hardening:** testes reais OIDC, concorrência, revogação sob falha, timeout, cobertura e carga. Aceite: gates comuns e evidências de autorização negativa em todas as operações.
+
+## Execução e qualidade
+
+Configurar `SPRING_PROFILES_ACTIVE`, `IDENTITY_DB_URL`, credenciais de banco, `OIDC_ISSUER_URI`, audiences, Kafka e parâmetros de timeout por ambiente; valores reais fora do Git. `./mvnw clean verify` e `./mvnw spring-boot:run` são comandos planejados até existir projeto. Testar domain/usecases com JUnit, adapters com PostgreSQL, Kafka e Keycloak reais (sem Docker), contratos de autorização e integração gateway. Nenhuma fase está implementada.
