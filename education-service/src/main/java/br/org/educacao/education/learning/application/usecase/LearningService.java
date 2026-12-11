@@ -6,6 +6,7 @@ import br.org.educacao.education.catalog.domain.model.CourseStatus;
 import br.org.educacao.education.catalog.domain.model.Lesson;
 import br.org.educacao.education.catalog.domain.model.Module;
 import br.org.educacao.education.catalog.domain.service.CourseLifecycle;
+import br.org.educacao.education.certificate.application.port.in.CertificateUseCase;
 import br.org.educacao.education.learning.application.port.in.LearningUseCase;
 import br.org.educacao.education.learning.application.port.out.LearningStore;
 import br.org.educacao.education.learning.domain.model.Enrollment;
@@ -19,20 +20,27 @@ import br.org.educacao.education.shared.domain.exception.NotFoundException;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class LearningService implements LearningUseCase {
 
+    private static final Logger log = LoggerFactory.getLogger(LearningService.class);
+
     private final LearningStore learning;
     private final CatalogStore catalog;
     private final OutboxPort outbox;
+    private final CertificateUseCase certificates;
 
-    public LearningService(LearningStore learning, CatalogStore catalog, OutboxPort outbox) {
+    public LearningService(LearningStore learning, CatalogStore catalog, OutboxPort outbox,
+                           CertificateUseCase certificates) {
         this.learning = learning;
         this.catalog = catalog;
         this.outbox = outbox;
+        this.certificates = certificates;
     }
 
     @Override
@@ -120,6 +128,12 @@ public class LearningService implements LearningUseCase {
                 outbox.publish(actorId, "enrollment", "education.course.completed.v1",
                         "{\"userId\":\"" + actorId + "\",\"courseId\":\"" + courseId
                                 + "\",\"completedAt\":\"" + completedAt + "\"}");
+                try {
+                    certificates.issueForCompletion(actorId, courseId, completedAt);
+                } catch (RuntimeException e) {
+                    log.warn("falha ao emitir certificado para {} no curso {}: {}",
+                            actorId, courseId, e.toString());
+                }
             }
         }
         return progress;

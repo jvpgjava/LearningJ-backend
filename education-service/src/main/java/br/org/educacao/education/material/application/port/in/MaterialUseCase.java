@@ -35,6 +35,9 @@ public interface MaterialUseCase {
 
     List<Material> listCourseMaterials(UUID actorId, UUID courseId);
 
+    /** Materiais validados do curso para o aluno (matrícula ativa ou curso publicado). */
+    List<Material> listPublishedCourseMaterials(UUID actorId, UUID courseId);
+
     DownloadIssued requestDownload(UUID actorId, UUID materialId);
 
     String resolveDownload(UUID materialId, String token);

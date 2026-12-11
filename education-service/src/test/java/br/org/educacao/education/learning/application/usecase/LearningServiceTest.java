@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import br.org.educacao.education.catalog.application.port.out.CatalogStore;
 import br.org.educacao.education.catalog.domain.model.Course;
 import br.org.educacao.education.catalog.domain.model.CourseStatus;
+import br.org.educacao.education.certificate.application.port.in.CertificateUseCase;
 import br.org.educacao.education.catalog.domain.model.Lesson;
 import br.org.educacao.education.catalog.domain.model.LessonKind;
 import br.org.educacao.education.catalog.domain.model.Module;
@@ -41,10 +42,13 @@ class LearningServiceTest {
     @Mock
     OutboxPort outbox;
 
+    @Mock
+    CertificateUseCase certificates;
+
     private final UUID actor = UUID.randomUUID();
 
     private LearningService service() {
-        return new LearningService(learning, catalog, outbox);
+        return new LearningService(learning, catalog, outbox, certificates);
     }
 
     @Test

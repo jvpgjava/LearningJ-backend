@@ -82,6 +82,15 @@ public class MaterialController {
                 .stream().map(MaterialResponse::from).toList();
     }
 
+    @GetMapping("/courses/{courseId}/materials")
+    public List<MaterialResponse> listPublishedCourseMaterials(Authentication authentication,
+                                                               @PathVariable UUID courseId) {
+        return materials
+                .listPublishedCourseMaterials(ActorResolver.currentUserId(authentication),
+                        courseId)
+                .stream().map(MaterialResponse::from).toList();
+    }
+
     @GetMapping("/materials/{materialId}/download")
     public DownloadResponse requestDownload(Authentication authentication,
                                             @PathVariable UUID materialId) {

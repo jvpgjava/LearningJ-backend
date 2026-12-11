@@ -173,6 +173,15 @@ public class MaterialService implements MaterialUseCase {
     }
 
     @Override
+    public List<Material> listPublishedCourseMaterials(UUID actorId, UUID courseId) {
+        Course course = access.requireCourse(courseId);
+        access.requireView(actorId, course);
+        return materials.listMaterialsByCourse(courseId).stream()
+                .filter(m -> m.status() == MaterialStatus.VALIDATED)
+                .toList();
+    }
+
+    @Override
     public List<Material> listCourseMaterials(UUID actorId, UUID courseId) {
         Course course = access.requireCourse(courseId);
         access.requireView(actorId, course);

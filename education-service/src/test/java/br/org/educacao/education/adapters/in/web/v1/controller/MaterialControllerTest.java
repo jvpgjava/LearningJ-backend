@@ -144,6 +144,16 @@ class MaterialControllerTest {
     }
 
     @Test
+    void listarMateriaisValidadosParaAluno() throws Exception {
+        when(materials.listPublishedCourseMaterials(any(UUID.class), any(UUID.class)))
+                .thenReturn(List.of(material(MaterialStatus.VALIDATED)));
+        mockMvc.perform(get("/api/v1/courses/" + COURSE_ID + "/materials")
+                        .with(jwt().jwt(b -> b.subject(ACTOR.toString()))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].fileName").value("aula.pdf"));
+    }
+
+    @Test
     void atualizarMaterial() throws Exception {
         when(materials.updateMaterial(any(UUID.class), any(UUID.class), any(), any(Boolean.class)))
                 .thenReturn(material(MaterialStatus.VALIDATED));

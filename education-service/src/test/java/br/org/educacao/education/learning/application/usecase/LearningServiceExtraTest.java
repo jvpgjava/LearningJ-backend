@@ -43,13 +43,16 @@ class LearningServiceExtraTest {
     @Mock
     OutboxPort outbox;
 
+    @Mock
+    br.org.educacao.education.certificate.application.port.in.CertificateUseCase certificates;
+
     private final UUID actor = UUID.randomUUID();
     private final UUID courseId = UUID.randomUUID();
     private final UUID lessonId = UUID.randomUUID();
     private final UUID moduleId = UUID.randomUUID();
 
     private LearningService service() {
-        return new LearningService(learning, catalog, outbox);
+        return new LearningService(learning, catalog, outbox, certificates);
     }
 
     private Course published() {
