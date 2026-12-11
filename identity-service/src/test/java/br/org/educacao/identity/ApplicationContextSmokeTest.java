@@ -1,0 +1,58 @@
+package br.org.educacao.identity;
+
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.BeanCreationException;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.mockito.Mockito;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+
+@SpringBootTest(properties = {
+        "spring.autoconfigure.exclude=org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration,"
+                + "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
+                + "org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration,"
+                + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration,"
+                + "org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration,"
+                + "org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration",
+        "oidc.issuer-uri=http://localhost:18080/realms/learningj"
+})
+class ApplicationContextSmokeTest {
+
+    @TestConfiguration
+    static class MockJwtDecoderConfig {
+
+        @Bean
+        @Primary
+        JwtDecoder mockJwtDecoder() {
+            return Mockito.mock(JwtDecoder.class);
+        }
+    }
+
+    @Test
+    void contextLoads() {
+    }
+
+    @Test
+    void semIssuerUriFalhaFechado() {
+        BeanCreationException ex = assertThrows(BeanCreationException.class, () ->
+                new SpringApplicationBuilder(IdentityApplication.class)
+                        .web(WebApplicationType.NONE)
+                        .properties(
+                                "oidc.issuer-uri=",
+                                "spring.autoconfigure.exclude=org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration,"
+                + "org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration,"
+                + "org.springframework.boot.hibernate.autoconfigure.HibernateJpaAutoConfiguration,"
+                + "org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration,"
+                + "org.springframework.boot.autoconfigure.flyway.FlywayAutoConfiguration,"
+                + "org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration")
+                        .run());
+        assertInstanceOf(IllegalStateException.class, ex.getCause());
+    }
+}
