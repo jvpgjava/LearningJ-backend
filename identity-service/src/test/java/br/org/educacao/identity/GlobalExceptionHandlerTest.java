@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import br.org.educacao.identity.profile.application.port.in.SyncProfileUseCase;
 import br.org.educacao.identity.shared.infrastructure.config.SecurityConfig;
 import br.org.educacao.identity.shared.infrastructure.web.GlobalExceptionHandler;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,11 @@ class GlobalExceptionHandlerTest {
         @Primary
         JwtDecoder mockJwtDecoder() {
             return Mockito.mock(JwtDecoder.class);
+        }
+
+        @Bean
+        SyncProfileUseCase syncProfileUseCase() {
+            return Mockito.mock(SyncProfileUseCase.class);
         }
     }
 

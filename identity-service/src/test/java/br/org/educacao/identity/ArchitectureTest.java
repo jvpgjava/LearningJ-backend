@@ -21,6 +21,7 @@ class ArchitectureTest {
                         "..adapters..", "..infrastructure..",
                         "org.springframework..", "jakarta.persistence..",
                         "jakarta.validation..", "com.fasterxml.jackson..",
+                        "tools.jackson..",
                         "org.apache.kafka..")
                 .check(CLASSES);
     }

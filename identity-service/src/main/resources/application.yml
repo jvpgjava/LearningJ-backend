@@ -28,6 +28,10 @@ spring:
 
 oidc:
   issuer-uri: ${OIDC_ISSUER_URI:}
+  audiences: ${OIDC_AUDIENCES:learningj-identity}
+
+internal:
+  service-token: ${INTERNAL_SERVICE_TOKEN:}
 
 server:
   port: 8081
