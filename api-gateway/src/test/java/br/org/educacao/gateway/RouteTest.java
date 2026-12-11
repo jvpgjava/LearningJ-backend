@@ -1,0 +1,68 @@
+package br.org.educacao.gateway;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
+import org.springframework.cloud.gateway.route.Route;
+import org.springframework.cloud.gateway.route.RouteLocator;
+import org.springframework.test.web.reactive.server.WebTestClient;
+
+@SpringBootTest
+@AutoConfigureWebTestClient
+class RouteTest {
+
+    @Autowired
+    WebTestClient webTestClient;
+
+    @Autowired
+    RouteLocator routeLocator;
+
+
+    @Test
+    void rotasEstaticasEstaoDefinidasComPrecedenciaCorreta() {
+        List<Route> routes = routeLocator.getRoutes().collectList().block();
+        assertTrue(routes != null && !routes.isEmpty());
+        Map<String, Route> byId = routes.stream()
+                .collect(Collectors.toMap(Route::getId, Function.identity()));
+        assertEquals("http://localhost:8084", byId.get("knowledge-index-status").getUri().toString());
+        assertEquals(5, byId.get("knowledge-index-status").getOrder());
+        assertEquals("http://localhost:8082", byId.get("education-materials").getUri().toString());
+        assertEquals(24, byId.get("education-materials").getOrder());
+        assertTrue(byId.get("knowledge-index-status").getOrder()
+                < byId.get("education-materials").getOrder());
+        assertEquals("http://localhost:8081", byId.get("identity-me").getUri().toString());
+        assertEquals(10, byId.get("identity-me").getOrder());
+        assertTrue(routes.stream().noneMatch(route ->
+                route.getPredicate().toString().contains("/internal")
+                        || route.getPredicate().toString().contains("/actuator")));
+    }
+
+    @Test
+    void rotaDesconhecidaRetorna404() {
+        webTestClient.get().uri("/api/v1/inexistente")
+                .exchange()
+                .expectStatus().isNotFound();
+    }
+
+    @Test
+    void rotaInternaNaoEPublica() {
+        webTestClient.post().uri("/internal/v1/access/check")
+                .exchange()
+                .expectStatus().isNotFound();
+    }
+
+    @Test
+    void actuatorNaoERoteado() {
+        webTestClient.get().uri("/actuator/env")
+                .exchange()
+                .expectStatus().isNotFound();
+    }
+}

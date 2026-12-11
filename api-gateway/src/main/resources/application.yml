@@ -1,0 +1,228 @@
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: knowledge-index-status
+              uri: ${KNOWLEDGE_SERVICE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/v1/materials/*/index-status
+                - Method=GET
+              order: 5
+            - id: knowledge-reindex
+              uri: ${KNOWLEDGE_SERVICE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/v1/creator/materials/*/reindex
+                - Method=POST
+              order: 6
+            - id: identity-me
+              uri: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/me,/api/v1/me/permissions
+                - Method=GET,PATCH
+              order: 10
+            - id: identity-creator-applications
+              uri: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/creator-applications,/api/v1/creator-applications/**
+              order: 11
+            - id: identity-organizations
+              uri: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/organizations,/api/v1/organizations/**
+              order: 12
+            - id: identity-invitations
+              uri: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/invitations,/api/v1/invitations/**
+              order: 13
+            - id: identity-admin-roles
+              uri: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/admin/roles,/api/v1/admin/roles/**
+              order: 14
+            - id: identity-admin-grants
+              uri: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/admin/grants,/api/v1/admin/grants/**
+              order: 15
+            - id: education-courses
+              uri: ${EDUCATION_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/courses,/api/v1/courses/**
+              order: 20
+            - id: education-creator-courses
+              uri: ${EDUCATION_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/creator/courses,/api/v1/creator/courses/**
+              order: 21
+            - id: education-creator-questions
+              uri: ${EDUCATION_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/creator/questions,/api/v1/creator/questions/**
+              order: 22
+            - id: education-creator-quizzes
+              uri: ${EDUCATION_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/creator/quizzes,/api/v1/creator/quizzes/**
+              order: 23
+            - id: education-materials
+              uri: ${EDUCATION_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/materials,/api/v1/materials/**
+              order: 24
+            - id: education-lessons
+              uri: ${EDUCATION_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/lessons,/api/v1/lessons/**
+              order: 25
+            - id: education-quizzes
+              uri: ${EDUCATION_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/quizzes,/api/v1/quizzes/**
+              order: 26
+            - id: education-attempts
+              uri: ${EDUCATION_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/attempts,/api/v1/attempts/**
+              order: 27
+            - id: education-paths
+              uri: ${EDUCATION_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/paths,/api/v1/paths/**
+              order: 28
+            - id: education-certificates
+              uri: ${EDUCATION_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/certificates,/api/v1/certificates/**
+              order: 29
+            - id: education-challenges
+              uri: ${EDUCATION_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/challenges,/api/v1/challenges/**
+              order: 30
+            - id: education-submissions
+              uri: ${EDUCATION_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/submissions,/api/v1/submissions/**
+              order: 31
+            - id: education-me-enrollments
+              uri: ${EDUCATION_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/me/enrollments,/api/v1/me/enrollments/**
+              order: 32
+            - id: education-me-notes
+              uri: ${EDUCATION_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/me/notes,/api/v1/me/notes/**
+              order: 33
+            - id: education-me-certificates
+              uri: ${EDUCATION_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/me/certificates,/api/v1/me/certificates/**
+              order: 34
+            - id: community-feed
+              uri: ${COMMUNITY_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/feed,/api/v1/feed/**
+              order: 40
+            - id: community-posts
+              uri: ${COMMUNITY_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/posts,/api/v1/posts/**
+              order: 41
+            - id: community-users-follow
+              uri: ${COMMUNITY_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/users/*/follow
+              order: 42
+            - id: community-users-block
+              uri: ${COMMUNITY_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/users/*/block
+              order: 43
+            - id: community-articles
+              uri: ${COMMUNITY_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/articles,/api/v1/articles/**
+              order: 44
+            - id: community-creator-articles
+              uri: ${COMMUNITY_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/creator/articles,/api/v1/creator/articles/**
+              order: 45
+            - id: community-groups
+              uri: ${COMMUNITY_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/groups,/api/v1/groups/**
+              order: 46
+            - id: community-topics
+              uri: ${COMMUNITY_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/topics,/api/v1/topics/**
+              order: 47
+            - id: community-reports
+              uri: ${COMMUNITY_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/reports,/api/v1/reports/**
+              order: 48
+            - id: community-admin-moderation
+              uri: ${COMMUNITY_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/admin/moderation,/api/v1/admin/moderation/**
+              order: 49
+            - id: community-me-notifications
+              uri: ${COMMUNITY_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/me/notifications,/api/v1/me/notifications/**
+              order: 50
+            - id: community-me-notification-preferences
+              uri: ${COMMUNITY_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/me/notification-preferences,/api/v1/me/notification-preferences/**
+              order: 51
+            - id: community-me-achievements
+              uri: ${COMMUNITY_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/me/achievements,/api/v1/me/achievements/**
+              order: 52
+            - id: community-me-goals
+              uri: ${COMMUNITY_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/me/goals,/api/v1/me/goals/**
+              order: 53
+            - id: community-themes
+              uri: ${COMMUNITY_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/themes,/api/v1/themes/**
+              order: 54
+            - id: community-admin-themes
+              uri: ${COMMUNITY_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/admin/themes,/api/v1/admin/themes/**
+              order: 55
+            - id: ai
+              uri: ${AI_SERVICE_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/v1/ai,/api/v1/ai/**
+              order: 60
+            - id: ai-admin
+              uri: ${AI_SERVICE_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/v1/admin/ai,/api/v1/admin/ai/**
+              order: 61
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
