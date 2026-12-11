@@ -1,11 +1,11 @@
 package br.org.educacao.gateway.security;
 
+import br.org.educacao.gateway.bff.BffLoginSuccessHandler;
 import jakarta.annotation.PostConstruct;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
@@ -30,11 +30,14 @@ public class SecurityConfig {
 
     private final String issuerUri;
     private final List<String> audiences;
+    private final BffLoginSuccessHandler loginSuccessHandler;
 
     public SecurityConfig(@Value("${oidc.issuer-uri:}") String issuerUri,
-                          @Value("${oidc.audiences:learningj-identity}") List<String> audiences) {
+                          @Value("${oidc.audiences:learningj-identity}") List<String> audiences,
+                          BffLoginSuccessHandler loginSuccessHandler) {
         this.issuerUri = issuerUri;
         this.audiences = audiences;
+        this.loginSuccessHandler = loginSuccessHandler;
     }
 
     @PostConstruct
@@ -49,7 +52,7 @@ public class SecurityConfig {
         return http
                 .csrf(csrf -> csrf.disable())
                 .authorizeExchange(exchanges -> exchanges.anyExchange().permitAll())
-                .oauth2Login(Customizer.withDefaults())
+                .oauth2Login(oauth2 -> oauth2.authenticationSuccessHandler(loginSuccessHandler))
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtDecoder(jwtDecoder())))
                 .logout(logout -> logout.disable())
                 .build();

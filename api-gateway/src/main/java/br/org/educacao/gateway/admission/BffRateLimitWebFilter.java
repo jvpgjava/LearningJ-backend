@@ -42,9 +42,13 @@ public class BffRateLimitWebFilter implements WebFilter {
             return chain.filter(exchange);
         }
         String key = "login:ip:" + RateLimitGatewayFilterFactory.clientIp(exchange);
+        // Fail-closed só para falha do store: erro ao consumir a quota
+        // nega (429). Erros downstream (ex.: 400 do controller) não
+        // podem ser mascarados como rate limit — por isso o
+        // onErrorResume fica restrito ao tryConsume, e não à cadeia.
         return store.tryConsume(key, loginLimit, Duration.ofSeconds(loginWindowSeconds))
-                .flatMap(allowed -> allowed ? chain.filter(exchange) : tooManyRequests(exchange))
-                .onErrorResume(e -> tooManyRequests(exchange));
+                .onErrorResume(e -> Mono.just(false))
+                .flatMap(allowed -> allowed ? chain.filter(exchange) : tooManyRequests(exchange));
     }
 
     private Mono<Void> tooManyRequests(ServerWebExchange exchange) {

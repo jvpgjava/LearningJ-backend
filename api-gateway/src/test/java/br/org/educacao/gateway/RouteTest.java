@@ -45,6 +45,12 @@ class RouteTest {
                 < byId.get("education-materials").getOrder());
         assertEquals("http://localhost:8081", byId.get("identity-me").getUri().toString());
         assertEquals(10, byId.get("identity-me").getOrder());
+        assertEquals("http://localhost:8081", byId.get("identity-admin-users").getUri().toString());
+        assertEquals(16, byId.get("identity-admin-users").getOrder());
+        assertEquals("http://localhost:8081", byId.get("identity-admin-audit").getUri().toString());
+        assertEquals(17, byId.get("identity-admin-audit").getOrder());
+        assertTrue(byId.get("identity-me").getPredicate().toString()
+                .contains("/api/v1/me/logout"));
         assertTrue(routes.stream().noneMatch(route ->
                 route.getPredicate().toString().contains("/internal")
                         || route.getPredicate().toString().contains("/actuator")));

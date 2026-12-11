@@ -51,8 +51,8 @@ spring:
             - id: identity-me
               uri: ${IDENTITY_SERVICE_URL:http://localhost:8081}
               predicates:
-                - Path=/api/v1/me,/api/v1/me/permissions
-                - Method=GET,PATCH
+                - Path=/api/v1/me,/api/v1/me/permissions,/api/v1/me/logout,/api/v1/me/export,/api/v1/me/delete
+                - Method=GET,PATCH,POST
               filters:
                 - RateLimit=100,60,IP,true
               order: 10
@@ -81,6 +81,16 @@ spring:
               predicates:
                 - Path=/api/v1/admin/grants,/api/v1/admin/grants/**
               order: 15
+            - id: identity-admin-users
+              uri: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/admin/users,/api/v1/admin/users/**
+              order: 16
+            - id: identity-admin-audit
+              uri: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/admin/audit
+              order: 17
             - id: education-courses
               uri: ${EDUCATION_SERVICE_URL:http://localhost:8082}
               predicates:
