@@ -1,0 +1,52 @@
+spring:
+  application:
+    name: ai-service
+  datasource:
+    url: ${AI_DB_URL:jdbc:postgresql://localhost:5432/learningj_ai}
+    username: ${AI_DB_USERNAME:learningj_ai}
+    password: ${DB_PASSWORD:}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    admin:
+      auto-create: false
+      fail-fast: false
+    producer:
+      acks: all
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+
+oidc:
+  issuer-uri: ${OIDC_ISSUER_URI:}
+
+server:
+  port: 8085
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+
+logging:
+  level:
+    root: INFO
+    br.org.educacao: INFO
