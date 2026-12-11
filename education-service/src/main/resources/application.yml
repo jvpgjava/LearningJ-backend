@@ -29,6 +29,19 @@ spring:
 oidc:
   issuer-uri: ${OIDC_ISSUER_URI:}
 
+identity:
+  service-url: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+
+internal:
+  service-token: ${INTERNAL_SERVICE_TOKEN:}
+
+education:
+  storage:
+    base-url: ${EDUCATION_STORAGE_BASE_URL:}
+  url-signing-secret: ${EDUCATION_URL_SIGNING_SECRET:}
+  publication:
+    check-delay-ms: ${EDUCATION_PUBLICATION_CHECK_DELAY_MS:60000}
+
 server:
   port: 8082
   error:

@@ -1,5 +1,9 @@
 package br.org.educacao.education.shared.infrastructure.web;
 
+import br.org.educacao.education.shared.domain.exception.ConflictException;
+import br.org.educacao.education.shared.domain.exception.ForbiddenException;
+import br.org.educacao.education.shared.domain.exception.NotFoundException;
+import br.org.educacao.education.shared.domain.exception.UnavailableException;
 import jakarta.validation.ConstraintViolationException;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -21,10 +25,43 @@ public class GlobalExceptionHandler {
         return problem;
     }
 
-    @ExceptionHandler({ConstraintViolationException.class, HttpMessageNotReadableException.class})
+    @ExceptionHandler({ConstraintViolationException.class, HttpMessageNotReadableException.class,
+            IllegalArgumentException.class})
     ProblemDetail handleBadRequest() {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Requisição inválida");
         problem.setProperty("code", "bad_request");
+        problem.setProperty("traceId", newTraceId());
+        return problem;
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    ProblemDetail handleForbidden() {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Sem permissão");
+        problem.setProperty("code", "forbidden");
+        problem.setProperty("traceId", newTraceId());
+        return problem;
+    }
+
+    @ExceptionHandler(NotFoundException.class)
+    ProblemDetail handleNotFound() {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Não encontrado");
+        problem.setProperty("code", "not_found");
+        problem.setProperty("traceId", newTraceId());
+        return problem;
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    ProblemDetail handleConflict() {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Conflito");
+        problem.setProperty("code", "conflict");
+        problem.setProperty("traceId", newTraceId());
+        return problem;
+    }
+
+    @ExceptionHandler(UnavailableException.class)
+    ProblemDetail handleUnavailable() {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Serviço indisponível");
+        problem.setProperty("code", "unavailable");
         problem.setProperty("traceId", newTraceId());
         return problem;
     }

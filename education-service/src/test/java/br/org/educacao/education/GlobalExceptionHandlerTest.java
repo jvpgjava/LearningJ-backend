@@ -1,6 +1,7 @@
 package br.org.educacao.education;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -73,6 +74,34 @@ class GlobalExceptionHandlerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"x\"}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void proibidoRetornaProblemDetails403() throws Exception {
+        mockMvc.perform(get("/test/forbidden").with(jwt()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("forbidden"));
+    }
+
+    @Test
+    void naoEncontradoRetornaProblemDetails404() throws Exception {
+        mockMvc.perform(get("/test/not-found").with(jwt()))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("not_found"));
+    }
+
+    @Test
+    void conflitoRetornaProblemDetails409() throws Exception {
+        mockMvc.perform(get("/test/conflict").with(jwt()))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("conflict"));
+    }
+
+    @Test
+    void indisponivelRetornaProblemDetails503() throws Exception {
+        mockMvc.perform(get("/test/unavailable").with(jwt()))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value("unavailable"));
     }
 
 }

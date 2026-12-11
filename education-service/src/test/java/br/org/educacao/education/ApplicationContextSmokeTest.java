@@ -35,6 +35,16 @@ class ApplicationContextSmokeTest {
         }
     }
 
+    @TestConfiguration
+    static class MockJdbcTemplateConfig {
+
+        @Bean
+        @Primary
+        org.springframework.jdbc.core.JdbcTemplate mockJdbcTemplate() {
+            return Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        }
+    }
+
     @Test
     void contextLoads() {
     }
@@ -42,7 +52,8 @@ class ApplicationContextSmokeTest {
     @Test
     void semIssuerUriFalhaFechado() {
         BeanCreationException ex = assertThrows(BeanCreationException.class, () ->
-                new SpringApplicationBuilder(EducationApplication.class)
+                new SpringApplicationBuilder(EducationApplication.class,
+                        MockJdbcTemplateConfig.class)
                         .web(WebApplicationType.NONE)
                         .properties(
                                 "oidc.issuer-uri=",
