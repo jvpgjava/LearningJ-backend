@@ -27,6 +27,7 @@ public final class JdbcTestFixture {
                 if (value instanceof Number number) {
                     when(rs.getInt(column)).thenReturn(number.intValue());
                     when(rs.getLong(column)).thenReturn(number.longValue());
+                    when(rs.getDouble(column)).thenReturn(number.doubleValue());
                 }
                 if (value instanceof Boolean bool) {
                     when(rs.getBoolean(column)).thenReturn(bool);
