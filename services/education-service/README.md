@@ -126,7 +126,69 @@ Interno (serviço, `X-Service-Token`): `POST /internal/v1/materials/{id}/scan` c
 | GET | /creator/courses/{id}/metrics | — | MetricsResponse `{courseId, enrollments, activeEnrollments, completions, averageProgressPercent, lessons, materialsValidated, materialsQuarantined}` |
 | GET | /creator/courses/{id}/index-status | — | IndexStatusResponse[] `{materialId, fileName, status, indexEligible, indexStatus}` (`PENDING_INDEX` quando VALIDATED + elegível, `REVOKED`, senão `NOT_ELIGIBLE`) |
 
-Eventos de saída (outbox transacional; publicação para o Kafka ainda não ligada): `education.course.published.v1`, `education.material.validated.v1`, `education.material.revoked.v1`, `education.course.completed.v1`. Configuração: `IDENTITY_SERVICE_URL`, `INTERNAL_SERVICE_TOKEN`, `EDUCATION_STORAGE_BASE_URL`, `EDUCATION_URL_SIGNING_SECRET`, `EDUCATION_PUBLICATION_CHECK_DELAY_MS` (verificador de publicações agendadas).
+### Questões e avaliações (E06)
+
+Gabarito (`correct`) vive só no banco e nas respostas do criador; a visão do aluno nunca inclui `correct` (o campo é omitido no JSON). Questão versionada: editar cria nova versão; o quiz fixa a versão da questão e tentativas antigas não mudam. Randomização determinística por tentativa (seed = quiz + aluno + nº da tentativa). Prazo e nota calculados no servidor; envio após o prazo é aceito e sinalizado com `late`. Reenvio idempotente: tentativa já enviada é devolvida sem recalcular nem duplicar nota. Correção automática (escolha única/V/F: tudo ou nada; múltiplas respostas: parcial com penalidade por erro; discursiva: sem nota automática, fica `SUBMITTED` até a correção manual). Nota total ponderada por pontos; `passed` = nota ≥ `passingScore`.
+
+| Método | Rota | Request | Response |
+|---|---|---|---|
+| POST | /creator/courses/{id}/questions | CreateQuestionRequest `{title, statement, type (SINGLE_CHOICE\|MULTIPLE_CHOICE\|TRUE_FALSE\|ESSAY), options[{text, correct, position}]}` | 201 + Location, QuestionResponse `{id, courseId, title, type, currentVersion, statement, options[{id, text, correct, position}]}` (criador, com gabarito) |
+| GET | /creator/courses/{id}/questions | — | QuestionResponse[] |
+| GET | /creator/questions/{id} | — | QuestionResponse |
+| PATCH | /creator/questions/{id} | UpdateQuestionRequest `{title?, statement?, options?}`; cria nova versão | QuestionResponse |
+| POST | /creator/courses/{id}/quizzes | CreateQuizRequest `{title, description?, passingScore? (0–100, padrão 60), durationMinutes?, maxAttempts?, feedbackPolicy? (NONE\|SCORE_ONLY\|FULL, padrão SCORE_ONLY)}` | 201 + Location, QuizResponse `{id, courseId, title, description, passingScore, durationMinutes, maxAttempts, feedbackPolicy, status, questions[]}` |
+| GET | /creator/courses/{id}/quizzes | — | QuizResponse[] |
+| GET | /creator/quizzes/{id} | — | QuizResponse (criador) |
+| POST | /creator/quizzes/{id}/questions | `{questionId, points}`; fixa a versão atual da questão; só DRAFT | QuizResponse |
+| POST | /creator/quizzes/{id}/publish | —; exige ao menos uma questão | QuizResponse |
+| POST | /creator/quizzes/{id}/rubrics | CreateRubricRequest `{title, criteria[{title, maxScore, description?}]}` | 201 + Location, RubricResponse `{id, quizId, title, criteria[{id, title, maxScore, description}]}` |
+| GET | /creator/quizzes/{id}/rubrics | — | RubricResponse[] |
+| GET | /creator/quizzes/{id}/attempts | — | AttemptResponse[] (criador) |
+| GET | /creator/attempts/{id} | — | AttemptResponse (criador) |
+| POST | /creator/attempts/{id}/grade | GradeAttemptRequest `{scores[{questionId, score (0–1), feedback?}], rubricScores?, feedback?}`; só após envio | AttemptResponse (criador) |
+| GET | /creator/attempts/{id}/grade | — | GradeResponse `{attemptId, graderId, score, passed, feedback, rubricScores, gradedAt}` |
+| GET | /quizzes/{id} | — | QuizSummaryResponse `{id, courseId, title, description, passingScore, durationMinutes, maxAttempts, feedbackPolicy, status, questionCount}` (sem questões, sem gabarito) |
+| POST | /quizzes/{id}/attempts | —; exige quiz PUBLISHED e matrícula ativa; respeita `maxAttempts` | 201 + Location, AttemptResponse |
+| GET | /attempts/{id} | — | AttemptResponse `{id, quizId, attemptNumber, status, startedAt, submittedAt?, score?, passed?, late, manualPending, questions[{questionId, position, points, statement, type, options[{id, text, position}]}], answers[{questionId, selectedOptionIds, answerText, correct?, score?, feedback?}]}`; `correct`/`score` por questão só com FULL após correção; nota total só com SCORE_ONLY ou FULL após correção |
+| POST | /attempts/{id}/submit | SubmitAttemptRequest `{answers[{questionId, selectedOptionIds?, answerText?}]}`; idempotente | AttemptResponse |
+
+### Trilhas e projetos (E07)
+
+| Método | Rota | Request | Response |
+|---|---|---|---|
+| GET | /paths | — | PathResponse[] `{id, title, description, ownerId, status, createdAt}` (só PUBLISHED) |
+| GET | /paths/{id} | — | PathResponse (rascunho só do dono) |
+| GET | /paths/{id}/courses | — | PathCourseResponse[] `{courseId, position, prerequisiteCourseId?}` |
+| GET | /paths/{id}/progress | — | PathProgressResponse `{pathId, title, overallPercent, courses[{courseId, courseTitle, enrolled, completed, progressPercent}]}` |
+| POST | /paths/{id}/projects | SubmitProjectRequest `{title, description?, portfolioUrl}`; exige ao menos um curso da trilha concluído; URL só validada por formato (https, sem rede local) — o servidor nunca busca a URL | 201 + Location, ProjectSubmissionResponse `{id, pathId, userId, title, description, portfolioUrl, status, feedback?, submittedAt, reviewedAt?}` |
+| POST | /creator/paths | CreatePathRequest `{title, description?}` | 201 + Location, PathResponse |
+| PATCH | /creator/paths/{id} | CreatePathRequest; só DRAFT | PathResponse |
+| POST | /creator/paths/{id}/publish | —; exige cursos publicados | PathResponse |
+| POST | /creator/paths/{id}/courses | `{courseId, prerequisiteCourseId?}`; pré-requisito deve ser curso da trilha e sem ciclo | 201 + Location, PathCourseResponse |
+| DELETE | /creator/paths/{id}/courses/{courseId} | —; só DRAFT; não se for pré-requisito | 204 |
+| GET | /creator/paths/{id}/projects | —; só o dono | ProjectSubmissionResponse[] |
+| POST | /creator/paths/{id}/projects/{submissionId}/feedback | `{feedback?}` | ProjectSubmissionResponse (`REVIEWED`) |
+
+### Certificados (E08)
+
+Regra de emissão: matrícula concluída e, havendo quizzes no curso, todos com ao menos uma tentativa aprovada. Um certificado por aluno/curso (UNIQUE + `ON CONFLICT DO NOTHING`; conclusão duplicada devolve o existente). PDF real gerado no servidor (OpenPDF 3.0.7) com QR (ZXing 3.5.3) para a verificação pública. Código aleatório de 12 caracteres (alfabeto sem ambiguidade). Verificação pública mínima: sem autenticação, sem e-mail; o título do curso só aparece com compartilhamento opt-in (`shared`).
+
+| Método | Rota | Request | Response |
+|---|---|---|---|
+| GET | /me/certificates | — | CertificateResponse[] `{id, userId, courseId, courseTitle, courseSlug, code, status, shared, issuedAt, revokedAt?}` |
+| GET | /me/certificates/{id} | — | CertificateResponse |
+| GET | /me/certificates/{id}/download | — | `application/pdf` (anexo `certificado-{id}.pdf`) |
+| POST | /me/certificates/{id}/share | `{shared}` | CertificateResponse |
+| POST | /creator/certificates/{id}/revoke | `{reason?}`; só quem pode editar o curso | CertificateResponse (`REVOKED`) |
+| GET | /certificates/verify/{code} | —; público, sem autenticação | VerificationResponse `{code, valid, status (ACTIVE\|REVOKED\|NOT_FOUND), courseTitle?, issuedAt?, shared}` |
+
+### Materiais do aluno (F03)
+
+| Método | Rota | Request | Response |
+|---|---|---|---|
+| GET | /courses/{id}/materials | —; curso publicado ou visível ao ator; só materiais VALIDATED | MaterialResponse[] |
+
+Eventos de saída (outbox transacional; publicação para o Kafka ainda não ligada): `education.course.published.v1`, `education.material.validated.v1`, `education.material.revoked.v1`, `education.course.completed.v1`. Configuração: `IDENTITY_SERVICE_URL`, `INTERNAL_SERVICE_TOKEN`, `EDUCATION_STORAGE_BASE_URL`, `EDUCATION_URL_SIGNING_SECRET`, `EDUCATION_PUBLICATION_CHECK_DELAY_MS` (verificador de publicações agendadas), `EDUCATION_PUBLIC_BASE_URL` (base pública usada no QR do certificado; padrão `http://localhost:8080`).
 
 ## Fases
 
@@ -135,9 +197,9 @@ Eventos de saída (outbox transacional; publicação para o Kafka ainda não lig
 - [x] **E03 — Materiais:** upload direto storage por URL assinada, confirmação de checksum/tamanho, quarentena + scanner, metadados/licenças, vídeo autorizado, legenda/transcrição, download por permissão, atualização e revogação; publicar evento somente após validação e autorização de indexação. Aceite: arquivo em quarentena nunca acessível; BOLA, tamanho, path traversal, MIME divergente, revogação e duplicidade testados. Implementado em 2026-12-11, mesmo build verde acima. Upload aponta para `EDUCATION_STORAGE_BASE_URL` configurado; o scanner real ainda não está ligado (o veredicto chega via endpoint interno de scan) e a transcrição/legenda não foi implementada nesta fase. Validação viva com storage/scanner reais pendente.
 - [x] **E04 — Matrícula e aprendizagem:** matrícula grátis, progresso aula/módulo/curso, última posição, conclusão, histórico, anotações/favoritos, dashboard; ações repetidas idempotentes. Aceite: usuário não altera progresso de outro; conteúdo arquivado não abre nova matrícula; regra de acesso de matrículas existentes documentada. Implementado em 2026-12-11, mesmo build verde acima. Regra de acesso: matrícula existente permanece válida para leitura do progresso mesmo após o curso sair de PUBLISHED, mas nova matrícula exige curso PUBLISHED; download de material exige matrícula ativa e curso publicado.
 - [x] **E05 — Creator Studio backend:** painel de autoria, filas de revisão, prévia privada, histórico/restauração como nova revisão, agendamento, métricas agregadas, permissões de colaboradores e status de indexação. Aceite: fluxo completo do rascunho ao publicado, agenda UTC, dados individuais restritos. Implementado em 2026-12-11, mesmo build verde acima. O status de indexação é derivado localmente (VALIDATED + elegível → `PENDING_INDEX`); a confirmação do Knowledge (`knowledge.document.indexed.v1`) chega na F04.
-- [ ] **E06 — Questões e avaliações:** múltipla escolha, múltiplas respostas, V/F, discursiva, banco, feedback configurável, randomização determinística por tentativa, nota mínima, duração, tentativas, correção automática e manual, rubricas. Aceite: gabarito não vaza antes da política de feedback; prazo/nota calculados no servidor; reenvio não duplica nota; concorrência e edição de questões não alteram tentativas antigas.
-- [ ] **E07 — Trilhas e projetos:** trilhas, ordem/pré-requisitos sem ciclos, progresso, entregas e feedback, links de portfólio sem fetch arbitrário. Aceite: pré-requisito e publicação validados; projetos privados protegidos.
-- [ ] **E08 — Certificados:** emissão por regra de conclusão, PDF acessível, código aleatório de validação, QR, revogação e compartilhamento opt-in; página pública mínima, sem e-mail ou dados desnecessários. Aceite: conclusão duplicada emite uma vez; certificado revogado identificado; sem emissão para aluno reprovado.
+- [x] **E06 — Questões e avaliações:** múltipla escolha, múltiplas respostas, V/F, discursiva, banco, feedback configurável, randomização determinística por tentativa, nota mínima, duração, tentativas, correção automática e manual, rubricas. Aceite: gabarito não vaza antes da política de feedback; prazo/nota calculados no servidor; reenvio não duplica nota; concorrência e edição de questões não alteram tentativas antigas. Implementado em 2026-12-11: `./mvnw -o -Dmaven.repo.local=/home/hatch/.m2/repository -pl education-service -am verify` verde (292 testes no módulo; cobertura de linhas 0,845 e branches 0,706). Questão versionada (edição cria nova versão; quiz fixa a versão), reenvio idempotente, prazo/nota no servidor, gabarito só no DTO do criador. Contrato em `education-service/src/main/resources/openapi.yaml` e migração `V4__f03_assessment_paths_certificates.sql`.
+- [x] **E07 — Trilhas e projetos:** trilhas, ordem/pré-requisitos sem ciclos, progresso, entregas e feedback, links de portfólio sem fetch arbitrário. Aceite: pré-requisito e publicação validados; projetos privados protegidos. Implementado em 2026-12-11, mesmo build verde acima. Pré-requisito validado com guarda de ciclo; entrega exige ao menos um curso da trilha concluído; URL de portfólio só validada por formato (https, sem rede local/privada) e nunca buscada pelo servidor; entregas e feedback só visíveis ao dono da trilha.
+- [x] **E08 — Certificados:** emissão por regra de conclusão, PDF acessível, código aleatório de validação, QR, revogação e compartilhamento opt-in; página pública mínima, sem e-mail ou dados desnecessários. Aceite: conclusão duplicada emite uma vez; certificado revogado identificado; sem emissão para aluno reprovado. Implementado em 2026-12-11, mesmo build verde acima. Emissão na conclusão da matrícula (LearningService → CertificateService; falha de emissão não desfaz a conclusão); exige todos os quizzes do curso aprovados quando houver; PDF real gerado no servidor (OpenPDF 3.0.7 + ZXing 3.5.3, versões fixadas); verificação pública sem autenticação e sem e-mail. Limitação conhecida: o PDF identifica o aluno pelo ID interno (o nome de exibição vive no identity-service e ainda não é consultado); validação viva com PostgreSQL real pendente (o IT de Flyway `OutboxMigrationIT` não executou nesta VM).
 - [ ] **E09 — Desafios:** catálogo original, níveis, tags, enunciado, exemplos, templates por linguagem, casos públicos/ocultos, solução de referência privada, limites e revisão; importação de rascunho IA, versão imutável, fila de submissões, resultado idempotente; validar solução e testes no worker antes de publicar. Aceite: somente habilitar execução quando R04 passar, testes ocultos não vazam, código e resultados isolados por usuário; IA não determina nota final.
 - [ ] **E10 — Hardening e relatórios:** busca PostgreSQL FTS, índices, cursor, N+1, concorrência, cache público com invalidação, testes de carga, exportações restritas, migração e restauração. Aceite: cobertura comum, métricas e testes de autorização por recurso.
 

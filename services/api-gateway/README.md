@@ -7,7 +7,7 @@
 | Prefixo público | Destino |
 |---|---|
 | /api/v1/me (perfil/permissões/logout/export/delete), /creator-applications, /organizations, /invitations, /admin/roles, /admin/grants, /admin/users, /admin/audit | Identity (todos com prefixo /api/v1) |
-| /api/v1/courses, /creator/courses, /creator/questions, /creator/quizzes, /materials (exceto status/reindex), /lessons, /quizzes, /attempts, /paths, /certificates, /challenges, /submissions, /me/enrollments, /me/notes, /me/certificates | Education |
+| /api/v1/courses, /creator/courses, /creator/questions, /creator/quizzes, /creator/attempts, /creator/dashboard, /creator/review-queue, /materials (exceto status/reindex), /lessons, /quizzes, /attempts, /paths, /certificates, /challenges, /submissions, /me/enrollments, /me/notes, /me/bookmarks, /me/certificates | Education |
 | /api/v1/feed, /posts, /users/{id}/follow ou block, /articles, /creator/articles, /groups, /topics, /reports, /admin/moderation, /me/notifications, /me/notification-preferences, /me/achievements, /me/goals, /themes, /admin/themes | Community |
 | /api/v1/materials/{id}/index-status, /creator/materials/{id}/reindex | Knowledge |
 | /api/v1/ai, /admin/ai | AI |

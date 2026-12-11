@@ -1,0 +1,1438 @@
+openapi: 3.1.0
+info:
+  title: LearningJ Education Service
+  version: 1.0.0
+  description: |
+    Catálogo, autoria, materiais, aprendizagem, avaliações (E06), trilhas e
+    projetos (E07) e certificados (E08). Autenticação por JWT (Keycloak);
+    o `sub` é o ID interno do ator. Rotas `/internal/**` nunca são roteadas
+    publicamente. Erros seguem RFC 9457 Problem Details com `code` estável.
+servers:
+  - url: http://localhost:8082
+    description: local
+  - url: http://localhost:8080
+    description: via api-gateway
+tags:
+  - name: assessment
+    description: Questões, quizzes, tentativas e correção (E06)
+  - name: paths
+    description: Trilhas e projetos (E07)
+  - name: certificates
+    description: Certificados e verificação pública (E08)
+  - name: materials
+    description: Materiais
+  - name: creator-studio
+    description: Painel do criador
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ProblemDetail:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+          description: Código estável (validation_failed, bad_request, forbidden, not_found, conflict, unavailable, internal_error)
+        traceId:
+          type: string
+    AnswerOptionRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          maxLength: 2000
+        correct:
+          type: boolean
+          description: Gabarito. Só existe no banco e nas respostas do criador; nunca em DTO de aluno.
+        position:
+          type: integer
+    CreateQuestionRequest:
+      type: object
+      required: [title, statement, type]
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        statement:
+          type: string
+          maxLength: 10000
+        type:
+          type: string
+          enum: [SINGLE_CHOICE, MULTIPLE_CHOICE, TRUE_FALSE, ESSAY]
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnswerOptionRequest'
+    UpdateQuestionRequest:
+      type: object
+      description: Editar cria uma nova versão; tentativas antigas mantêm a versão respondida.
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        statement:
+          type: string
+          maxLength: 10000
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/AnswerOptionRequest'
+    OptionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        text:
+          type: string
+        correct:
+          type: boolean
+          description: Presente só nas respostas do criador. Na visão do aluno é omitido (null).
+        position:
+          type: integer
+    QuestionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        courseId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        type:
+          type: string
+          enum: [SINGLE_CHOICE, MULTIPLE_CHOICE, TRUE_FALSE, ESSAY]
+        currentVersion:
+          type: integer
+        statement:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/OptionResponse'
+    CreateQuizRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        passingScore:
+          type: number
+          minimum: 0
+          maximum: 100
+          default: 60
+        durationMinutes:
+          type: integer
+          minimum: 1
+          description: Prazo por tentativa, calculado no servidor a partir de startedAt.
+        maxAttempts:
+          type: integer
+          minimum: 1
+          description: Nulo = ilimitado.
+        feedbackPolicy:
+          type: string
+          enum: [NONE, SCORE_ONLY, FULL]
+          default: SCORE_ONLY
+    QuizQuestionResponse:
+      type: object
+      properties:
+        questionId:
+          type: string
+          format: uuid
+        questionVersionId:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        points:
+          type: number
+        title:
+          type: string
+        type:
+          type: string
+        statement:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/OptionResponse'
+    QuizResponse:
+      type: object
+      description: Visão do criador (inclui gabarito).
+      properties:
+        id:
+          type: string
+          format: uuid
+        courseId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        passingScore:
+          type: number
+        durationMinutes:
+          type: integer
+        maxAttempts:
+          type: integer
+        feedbackPolicy:
+          type: string
+        status:
+          type: string
+          enum: [DRAFT, PUBLISHED]
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuizQuestionResponse'
+    QuizSummaryResponse:
+      type: object
+      description: Visão do aluno antes de iniciar (sem questões, sem gabarito).
+      properties:
+        id:
+          type: string
+          format: uuid
+        courseId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        passingScore:
+          type: number
+        durationMinutes:
+          type: integer
+        maxAttempts:
+          type: integer
+        feedbackPolicy:
+          type: string
+        status:
+          type: string
+        questionCount:
+          type: integer
+    AttemptAnswerResponse:
+      type: object
+      properties:
+        questionId:
+          type: string
+          format: uuid
+        selectedOptionIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        answerText:
+          type: string
+        correct:
+          type: boolean
+          description: Só com feedbackPolicy FULL após correção; null nos demais casos.
+        score:
+          type: number
+          description: Fração 0..1 dos pontos da questão; só com FULL após correção.
+        feedback:
+          type: string
+    AttemptResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        quizId:
+          type: string
+          format: uuid
+        attemptNumber:
+          type: integer
+        status:
+          type: string
+          enum: [IN_PROGRESS, SUBMITTED, GRADED]
+        startedAt:
+          type: string
+          format: date-time
+        submittedAt:
+          type: string
+          format: date-time
+        score:
+          type: number
+          description: Nota total 0..100; null enquanto houver correção manual pendente ou com feedbackPolicy NONE.
+        passed:
+          type: boolean
+        late:
+          type: boolean
+          description: Envio após o prazo (durationMinutes). A tentativa é aceita e sinalizada.
+        manualPending:
+          type: boolean
+        questions:
+          type: array
+          description: Ordem determinística registrada na tentativa; opções sem `correct`.
+          items:
+            type: object
+            properties:
+              questionId:
+                type: string
+                format: uuid
+              position:
+                type: integer
+              points:
+                type: number
+              statement:
+                type: string
+              type:
+                type: string
+              options:
+                type: array
+                items:
+                  $ref: '#/components/schemas/OptionResponse'
+        answers:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttemptAnswerResponse'
+    SubmitAttemptRequest:
+      type: object
+      description: Reenvio é idempotente — devolve a tentativa já enviada sem duplicar nota.
+      properties:
+        answers:
+          type: array
+          items:
+            type: object
+            required: [questionId]
+            properties:
+              questionId:
+                type: string
+                format: uuid
+              selectedOptionIds:
+                type: array
+                items:
+                  type: string
+                  format: uuid
+              answerText:
+                type: string
+                maxLength: 10000
+    GradeAttemptRequest:
+      type: object
+      properties:
+        scores:
+          type: array
+          description: Nota manual por questão, fração 0..1 dos pontos.
+          items:
+            type: object
+            required: [questionId, score]
+            properties:
+              questionId:
+                type: string
+                format: uuid
+              score:
+                type: number
+                minimum: 0
+                maximum: 1
+              feedback:
+                type: string
+                maxLength: 2000
+        rubricScores:
+          type: object
+          additionalProperties:
+            type: number
+          description: criterionId -> nota.
+        feedback:
+          type: string
+          maxLength: 2000
+    CreateRubricRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        criteria:
+          type: array
+          items:
+            type: object
+            required: [title, maxScore]
+            properties:
+              title:
+                type: string
+                maxLength: 200
+              maxScore:
+                type: number
+                minimum: 1
+              description:
+                type: string
+                maxLength: 1000
+    RubricResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        quizId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        criteria:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              title:
+                type: string
+              maxScore:
+                type: number
+              description:
+                type: string
+    GradeResponse:
+      type: object
+      properties:
+        attemptId:
+          type: string
+          format: uuid
+        graderId:
+          type: string
+          format: uuid
+        score:
+          type: number
+        passed:
+          type: boolean
+        feedback:
+          type: string
+        rubricScores:
+          type: object
+          additionalProperties:
+            type: number
+        gradedAt:
+          type: string
+          format: date-time
+    CreatePathRequest:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+    PathResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        ownerId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [DRAFT, PUBLISHED]
+        createdAt:
+          type: string
+          format: date-time
+    PathCourseResponse:
+      type: object
+      properties:
+        courseId:
+          type: string
+          format: uuid
+        position:
+          type: integer
+        prerequisiteCourseId:
+          type: string
+          format: uuid
+    PathProgressResponse:
+      type: object
+      properties:
+        pathId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        overallPercent:
+          type: number
+        courses:
+          type: array
+          items:
+            type: object
+            properties:
+              courseId:
+                type: string
+                format: uuid
+              courseTitle:
+                type: string
+              enrolled:
+                type: boolean
+              completed:
+                type: boolean
+              progressPercent:
+                type: number
+    SubmitProjectRequest:
+      type: object
+      required: [title, portfolioUrl]
+      description: A URL é só validada por formato (https, sem rede local); o servidor nunca a busca.
+      properties:
+        title:
+          type: string
+          maxLength: 200
+        description:
+          type: string
+          maxLength: 2000
+        portfolioUrl:
+          type: string
+          maxLength: 500
+    ProjectSubmissionResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        pathId:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        portfolioUrl:
+          type: string
+        status:
+          type: string
+          enum: [SUBMITTED, REVIEWED]
+        feedback:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+        reviewedAt:
+          type: string
+          format: date-time
+    CertificateResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        courseId:
+          type: string
+          format: uuid
+        courseTitle:
+          type: string
+        courseSlug:
+          type: string
+        code:
+          type: string
+          description: Código aleatório de 12 caracteres para verificação pública.
+        status:
+          type: string
+          enum: [ACTIVE, REVOKED]
+        shared:
+          type: boolean
+          description: Opt-in de compartilhamento; sem ele a verificação pública omite o título do curso.
+        issuedAt:
+          type: string
+          format: date-time
+        revokedAt:
+          type: string
+          format: date-time
+    VerificationResponse:
+      type: object
+      description: Verificação pública mínima; sem e-mail ou dados desnecessários.
+      properties:
+        code:
+          type: string
+        valid:
+          type: boolean
+        status:
+          type: string
+          enum: [ACTIVE, REVOKED, NOT_FOUND]
+        courseTitle:
+          type: string
+          description: Só quando o certificado tem compartilhamento opt-in.
+        issuedAt:
+          type: string
+          format: date-time
+        shared:
+          type: boolean
+    MaterialResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        courseId:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+        mimeType:
+          type: string
+        sizeBytes:
+          type: integer
+        status:
+          type: string
+        license:
+          type: string
+        indexEligible:
+          type: boolean
+paths:
+  /api/v1/creator/courses/{courseId}/questions:
+    post:
+      tags: [assessment]
+      summary: Criar questão (cria versão 1)
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateQuestionRequest'
+      responses:
+        '201':
+          description: Criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionResponse'
+        '400':
+          $ref: '#/components/schemas/ProblemDetail'
+        '403':
+          $ref: '#/components/schemas/ProblemDetail'
+    get:
+      tags: [assessment]
+      summary: Listar questões do curso (criador)
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/QuestionResponse'
+  /api/v1/creator/questions/{questionId}:
+    get:
+      tags: [assessment]
+      summary: Detalhe da questão (criador, com gabarito)
+      parameters:
+        - name: questionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionResponse'
+    patch:
+      tags: [assessment]
+      summary: Editar questão — cria nova versão (não altera tentativas antigas)
+      parameters:
+        - name: questionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateQuestionRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuestionResponse'
+  /api/v1/creator/courses/{courseId}/quizzes:
+    post:
+      tags: [assessment]
+      summary: Criar quiz (DRAFT)
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateQuizRequest'
+      responses:
+        '201':
+          description: Criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizResponse'
+    get:
+      tags: [assessment]
+      summary: Listar quizzes do curso (criador)
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/QuizResponse'
+  /api/v1/creator/quizzes/{quizId}:
+    get:
+      tags: [assessment]
+      summary: Detalhe do quiz (criador, com gabarito)
+      parameters:
+        - name: quizId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizResponse'
+  /api/v1/creator/quizzes/{quizId}/questions:
+    post:
+      tags: [assessment]
+      summary: Adicionar questão ao quiz (fixa a versão atual da questão)
+      parameters:
+        - name: quizId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [questionId]
+              properties:
+                questionId:
+                  type: string
+                  format: uuid
+                points:
+                  type: number
+                  minimum: 1
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizResponse'
+  /api/v1/creator/quizzes/{quizId}/publish:
+    post:
+      tags: [assessment]
+      summary: Publicar quiz (exige ao menos uma questão)
+      parameters:
+        - name: quizId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizResponse'
+  /api/v1/creator/quizzes/{quizId}/rubrics:
+    post:
+      tags: [assessment]
+      summary: Criar rubrica de correção
+      parameters:
+        - name: quizId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateRubricRequest'
+      responses:
+        '201':
+          description: Criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RubricResponse'
+    get:
+      tags: [assessment]
+      summary: Listar rubricas do quiz
+      parameters:
+        - name: quizId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RubricResponse'
+  /api/v1/creator/quizzes/{quizId}/attempts:
+    get:
+      tags: [assessment]
+      summary: Listar tentativas do quiz (criador)
+      parameters:
+        - name: quizId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AttemptResponse'
+  /api/v1/creator/attempts/{attemptId}:
+    get:
+      tags: [assessment]
+      summary: Detalhe da tentativa (criador, com gabarito e notas)
+      parameters:
+        - name: attemptId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptResponse'
+  /api/v1/creator/attempts/{attemptId}/grade:
+    post:
+      tags: [assessment]
+      summary: Correção manual (só após envio; define nota final)
+      parameters:
+        - name: attemptId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GradeAttemptRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptResponse'
+    get:
+      tags: [assessment]
+      summary: Correção registrada da tentativa
+      parameters:
+        - name: attemptId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GradeResponse'
+  /api/v1/quizzes/{quizId}:
+    get:
+      tags: [assessment]
+      summary: Resumo do quiz para o aluno (sem questões, sem gabarito)
+      parameters:
+        - name: quizId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizSummaryResponse'
+  /api/v1/quizzes/{quizId}/attempts:
+    post:
+      tags: [assessment]
+      summary: Iniciar tentativa (matrícula ativa; respeita maxAttempts; ordem determinística)
+      parameters:
+        - name: quizId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '201':
+          description: Criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptResponse'
+        '409':
+          $ref: '#/components/schemas/ProblemDetail'
+  /api/v1/attempts/{attemptId}:
+    get:
+      tags: [assessment]
+      summary: Detalhe da tentativa do aluno (gabarito só com FULL após correção)
+      parameters:
+        - name: attemptId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptResponse'
+  /api/v1/attempts/{attemptId}/submit:
+    post:
+      tags: [assessment]
+      summary: Enviar tentativa (idempotente; nota e prazo calculados no servidor)
+      parameters:
+        - name: attemptId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitAttemptRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttemptResponse'
+  /api/v1/paths:
+    get:
+      tags: [paths]
+      summary: Listar trilhas publicadas
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PathResponse'
+  /api/v1/paths/{pathId}:
+    get:
+      tags: [paths]
+      summary: Detalhe da trilha
+      parameters:
+        - name: pathId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PathResponse'
+  /api/v1/paths/{pathId}/courses:
+    get:
+      tags: [paths]
+      summary: Cursos da trilha, com ordem e pré-requisitos
+      parameters:
+        - name: pathId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PathCourseResponse'
+  /api/v1/paths/{pathId}/progress:
+    get:
+      tags: [paths]
+      summary: Progresso do aluno na trilha
+      parameters:
+        - name: pathId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PathProgressResponse'
+  /api/v1/paths/{pathId}/projects:
+    post:
+      tags: [paths]
+      summary: Entregar projeto (exige ao menos um curso da trilha concluído)
+      parameters:
+        - name: pathId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubmitProjectRequest'
+      responses:
+        '201':
+          description: Criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectSubmissionResponse'
+  /api/v1/creator/paths:
+    post:
+      tags: [paths]
+      summary: Criar trilha (DRAFT)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePathRequest'
+      responses:
+        '201':
+          description: Criada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PathResponse'
+  /api/v1/creator/paths/{pathId}:
+    patch:
+      tags: [paths]
+      summary: Atualizar trilha (só DRAFT)
+      parameters:
+        - name: pathId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePathRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PathResponse'
+  /api/v1/creator/paths/{pathId}/publish:
+    post:
+      tags: [paths]
+      summary: Publicar trilha (exige cursos publicados)
+      parameters:
+        - name: pathId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PathResponse'
+  /api/v1/creator/paths/{pathId}/courses:
+    post:
+      tags: [paths]
+      summary: Adicionar curso à trilha (pré-requisito sem ciclo)
+      parameters:
+        - name: pathId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [courseId]
+              properties:
+                courseId:
+                  type: string
+                  format: uuid
+                prerequisiteCourseId:
+                  type: string
+                  format: uuid
+      responses:
+        '201':
+          description: Criado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PathCourseResponse'
+  /api/v1/creator/paths/{pathId}/courses/{courseId}:
+    delete:
+      tags: [paths]
+      summary: Remover curso da trilha (só DRAFT; não se for pré-requisito)
+      parameters:
+        - name: pathId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Removido
+  /api/v1/creator/paths/{pathId}/projects:
+    get:
+      tags: [paths]
+      summary: Listar entregas de projeto da trilha (dono)
+      parameters:
+        - name: pathId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProjectSubmissionResponse'
+  /api/v1/creator/paths/{pathId}/projects/{submissionId}/feedback:
+    post:
+      tags: [paths]
+      summary: Dar feedback na entrega de projeto
+      parameters:
+        - name: pathId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: submissionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                feedback:
+                  type: string
+                  maxLength: 2000
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectSubmissionResponse'
+  /api/v1/me/certificates:
+    get:
+      tags: [certificates]
+      summary: Meus certificados
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CertificateResponse'
+  /api/v1/me/certificates/{certificateId}:
+    get:
+      tags: [certificates]
+      summary: Detalhe do meu certificado
+      parameters:
+        - name: certificateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateResponse'
+  /api/v1/me/certificates/{certificateId}/download:
+    get:
+      tags: [certificates]
+      summary: Baixar PDF do certificado (gerado no servidor, com QR)
+      parameters:
+        - name: certificateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+  /api/v1/me/certificates/{certificateId}/share:
+    post:
+      tags: [certificates]
+      summary: Opt-in/out de compartilhamento do certificado
+      parameters:
+        - name: certificateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shared]
+              properties:
+                shared:
+                  type: boolean
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateResponse'
+  /api/v1/creator/certificates/{certificateId}/revoke:
+    post:
+      tags: [certificates]
+      summary: Revogar certificado (dono do curso)
+      parameters:
+        - name: certificateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason:
+                  type: string
+                  maxLength: 1000
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CertificateResponse'
+  /api/v1/certificates/verify/{code}:
+    get:
+      tags: [certificates]
+      summary: Verificação pública mínima do certificado (sem autenticação)
+      security: []
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationResponse'
+  /api/v1/courses/{courseId}/materials:
+    get:
+      tags: [materials]
+      summary: Materiais validados do curso para o aluno
+      parameters:
+        - name: courseId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MaterialResponse'
+  /api/v1/creator/dashboard:
+    get:
+      tags: [creator-studio]
+      summary: Painel do criador (contagens e cursos recentes)
+      responses:
+        '200':
+          description: OK
+  /api/v1/creator/review-queue:
+    get:
+      tags: [creator-studio]
+      summary: Fila de revisão do criador
+      responses:
+        '200':
+          description: OK
+  /api/v1/me/bookmarks:
+    get:
+      tags: [creator-studio]
+      summary: Meus favoritos
+      responses:
+        '200':
+          description: OK
+    post:
+      tags: [creator-studio]
+      summary: Adicionar favorito
+      responses:
+        '201':
+          description: Criado
