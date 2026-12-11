@@ -1,6 +1,7 @@
 package br.org.educacao.identity.profile.adapters.in.web.v1.controller;
 
 import br.org.educacao.identity.access.application.port.in.EffectivePermissionsUseCase;
+import br.org.educacao.identity.access.application.port.out.GrantRepository;
 import br.org.educacao.identity.audit.application.port.in.PrivacyUseCase;
 import br.org.educacao.identity.profile.adapters.in.web.v1.dto.request.UpdateProfileRequest;
 import br.org.educacao.identity.profile.adapters.in.web.v1.dto.response.PermissionsResponse;
@@ -12,7 +13,9 @@ import br.org.educacao.identity.shared.adapters.in.web.CurrentActor;
 import br.org.educacao.identity.shared.application.port.out.RevokedTokenRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -32,26 +35,31 @@ public class MeController {
     private final EffectivePermissionsUseCase effectivePermissions;
     private final PrivacyUseCase privacy;
     private final RevokedTokenRepository revokedTokens;
+    private final GrantRepository grants;
+    private final Clock clock;
 
     public MeController(UpdateProfileUseCase updateProfile,
                         EffectivePermissionsUseCase effectivePermissions,
-                        PrivacyUseCase privacy, RevokedTokenRepository revokedTokens) {
+                        PrivacyUseCase privacy, RevokedTokenRepository revokedTokens,
+                        GrantRepository grants, Clock clock) {
         this.updateProfile = updateProfile;
         this.effectivePermissions = effectivePermissions;
         this.privacy = privacy;
         this.revokedTokens = revokedTokens;
+        this.grants = grants;
+        this.clock = clock;
     }
 
     @GetMapping
     public ProfileResponse me(HttpServletRequest request) {
-        return ProfileResponse.from(CurrentActor.requireProfile(request));
+        return toResponse(CurrentActor.requireProfile(request));
     }
 
     @PatchMapping
     public ProfileResponse update(HttpServletRequest request,
                                   @Valid @RequestBody UpdateProfileRequest body) {
         UserProfile profile = CurrentActor.requireProfile(request);
-        return ProfileResponse.from(updateProfile.update(profile.id(), body.displayName()));
+        return toResponse(updateProfile.update(profile.id(), body.displayName()));
     }
 
     @GetMapping("/permissions")
@@ -88,5 +96,29 @@ public class MeController {
         UserProfile profile = CurrentActor.requireProfile(request);
         privacy.eraseSelf(profile.id());
         return ResponseEntity.accepted().build();
+    }
+
+    /**
+     * Enriquece o perfil com dados reais de identidade: email do claim
+     * {@code email} do JWT (ausente quando o IdP não o fornece; o perfil
+     * sincronizado não guarda email) e roleCodes dos grants ativos do
+     * usuário no instante atual, ordenados. Não há campo {@code bio}:
+     * o perfil não o persiste e campos desconhecidos no PATCH são
+     * ignorados (padrão Jackson).
+     */
+    private ProfileResponse toResponse(UserProfile profile) {
+        String email = null;
+        var authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication instanceof JwtAuthenticationToken jwtAuth) {
+            email = jwtAuth.getToken().getClaimAsString("email");
+        }
+        Instant now = clock.instant();
+        List<String> roles = grants.findByUserId(profile.id()).stream()
+                .filter(grant -> grant.isActiveAt(now))
+                .map(grant -> grant.roleCode())
+                .distinct()
+                .sorted()
+                .toList();
+        return ProfileResponse.from(profile, email, roles);
     }
 }

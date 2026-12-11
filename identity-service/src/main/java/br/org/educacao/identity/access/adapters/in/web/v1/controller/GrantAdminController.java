@@ -2,6 +2,7 @@ package br.org.educacao.identity.access.adapters.in.web.v1.controller;
 
 import br.org.educacao.identity.access.adapters.in.web.v1.dto.request.GrantRequest;
 import br.org.educacao.identity.access.adapters.in.web.v1.dto.response.GrantResponse;
+import br.org.educacao.identity.access.application.port.in.AuthorizationService;
 import br.org.educacao.identity.access.application.port.in.GrantRoleUseCase;
 import br.org.educacao.identity.access.application.port.in.RevokeGrantUseCase;
 import br.org.educacao.identity.profile.domain.model.UserProfile;
@@ -24,16 +25,27 @@ public class GrantAdminController {
 
     private final GrantRoleUseCase grantRole;
     private final RevokeGrantUseCase revokeGrant;
+    private final AuthorizationService authorization;
 
-    public GrantAdminController(GrantRoleUseCase grantRole, RevokeGrantUseCase revokeGrant) {
+    public GrantAdminController(GrantRoleUseCase grantRole, RevokeGrantUseCase revokeGrant,
+                                AuthorizationService authorization) {
         this.grantRole = grantRole;
         this.revokeGrant = revokeGrant;
+        this.authorization = authorization;
     }
 
     @PostMapping
     public ResponseEntity<GrantResponse> assign(HttpServletRequest request,
                                                 @Valid @RequestBody GrantRequest body) {
         UserProfile grantor = CurrentActor.requireProfile(request);
+        // Defesa em profundidade, mesmo padrão do RoleAdminController: o
+        // serviço já verifica a delegação (role:assign, sem
+        // autoatribuição, rank), mas o endpoint nega antes quem não tem
+        // role:assign global. Concessões escopadas via HTTP passam a
+        // exigir role:assign global; os fluxos internos (decisão de
+        // pedido de criador, aceite de convite) usam SystemGrantUseCase
+        // e não passam por este endpoint.
+        authorization.require(grantor.id(), "role:assign", "GLOBAL", null);
         var grant = grantRole.assign(grantor.id(), body.userId(), body.roleCode(),
                 body.scopeType(), body.scopeId(), body.startsAt(), body.expiresAt());
         return ResponseEntity.status(HttpStatus.CREATED).body(GrantResponse.from(grant));

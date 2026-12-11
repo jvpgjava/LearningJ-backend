@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import br.org.educacao.identity.access.application.port.in.AuthorizationService;
 import br.org.educacao.identity.access.application.port.in.GrantRoleUseCase;
 import br.org.educacao.identity.access.application.port.in.RevokeGrantUseCase;
 import br.org.educacao.identity.access.domain.model.Grant;
@@ -51,6 +52,9 @@ class GrantAdminControllerTest {
     GrantRoleUseCase grantRole;
 
     @Autowired
+    AuthorizationService authorization;
+
+    @Autowired
     SyncProfileUseCase syncProfile;
 
     @TestConfiguration
@@ -76,10 +80,16 @@ class GrantAdminControllerTest {
         SyncProfileUseCase syncProfileUseCase() {
             return Mockito.mock(SyncProfileUseCase.class);
         }
+
+        @Bean
+        AuthorizationService authorizationService() {
+            return Mockito.mock(AuthorizationService.class);
+        }
     }
 
     @BeforeEach
     void stubSyncProfile() {
+        Mockito.reset(authorization, grantRole);
         when(syncProfile.sync(any(), any(), any())).thenReturn(grantor());
     }
 
@@ -113,6 +123,20 @@ class GrantAdminControllerTest {
                         .content(body))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("forbidden"));
+    }
+
+    @Test
+    void semRoleAssignGlobalRetorna403AntesDoServico() throws Exception {
+        doThrow(new ForbiddenException("sem permissão para role:assign")).when(authorization)
+                .require(any(), any(), any(), any());
+        String body = "{\"userId\":\"" + TARGET_ID + "\",\"roleCode\":\"TEACHER\",\"scopeType\":\"GLOBAL\"}";
+        mockMvc.perform(post("/api/v1/admin/grants").with(jwt())
+                        .requestAttr(ProfileGateFilter.CURRENT_PROFILE_ATTRIBUTE, grantor())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("forbidden"));
+        Mockito.verifyNoInteractions(grantRole);
     }
 
     @Test
