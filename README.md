@@ -125,13 +125,13 @@ Papel administrativo não implica acesso a conteúdo privado de terceiros: propr
 | F01.1 | Correção dos contratos backend ↔ frontend (CSRF, sessão, permissões, payloads) | ✅ Concluída no GitHub |
 | F02 | Education: catálogo/autoria, materiais, matrícula/progresso, Creator Studio | ✅ Concluída no GitHub |
 | F03 | Education: avaliações, trilhas/projetos, certificados PDF + QR | ✅ Concluída no GitHub |
-| F04 | Knowledge (indexação ONNX/pgvector) → AI (tutor com fontes) | ⏭️ A seguir |
+| F04 | Knowledge (indexação ONNX/pgvector) → AI (tutor com fontes) | ✅ Backend concluído; web W06/mobile M05 a seguir |
 | F05 | Desafios de programação + code-runner isolado (gate de segurança obrigatório) | Planejada |
 | F06 | Community: feed, blog, fórum, denúncias e moderação | Planejada |
 | F07 | Community: temas, notificações e gamificação | Planejada |
 | F08 | Hardening, operação e release (restore testado, carga, segurança validada) | Planejada |
 
-**Validação viva pendente:** os testes offline passam (identity 200, education 292, gateway 32 na F03), mas o fluxo de ponta a ponta com Keycloak, Redis, PostgreSQL, storage e scanner reais ainda não foi exercido — ele depende de ambiente com esses serviços instalados. Os testes de integração (`OutboxMigrationIT`, `RouteProxyIT`, `ProxyAuthIT`) são habilitados com `-Dlearningj.it.enabled=true` e aguardam essa validação. No ecossistema, o login mobile (M02) também segue pendente; o MVP público é recomendado ao final da F04, somente depois dos gates de produção aplicáveis da F08.
+**Validação viva pendente:** os testes offline passam (identity 201, education 297, knowledge 70, ai 58, gateway 32 na F04), mas o fluxo de ponta a ponta com Keycloak, Redis, PostgreSQL/pgvector, storage, scanner, modelo ONNX e provedor de IA reais ainda não foi exercido — ele depende de ambiente com esses serviços instalados. Na F04 o backend entrega ingestão/retrieval seguros e tutor com citações; sem provedor configurado o tutor responde no fallback extrativo offline rotulado, e PDF/DOCX/PPTX ainda são rejeitados como formato não suportado. Os testes de integração (`OutboxMigrationIT`, `RouteProxyIT`, `ProxyAuthIT`) são habilitados com `-Dlearningj.it.enabled=true` e aguardam essa validação. No ecossistema, o login mobile (M02) também segue pendente; o MVP público é recomendado ao final da F04, somente depois dos gates de produção aplicáveis da F08.
 
 Detalhes, contratos e checklists de cada fase vivem no README de cada módulo — este documento não duplica o que já está lá.
 
