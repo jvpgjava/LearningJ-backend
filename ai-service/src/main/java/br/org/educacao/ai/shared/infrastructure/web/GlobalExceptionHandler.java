@@ -1,5 +1,11 @@
 package br.org.educacao.ai.shared.infrastructure.web;
 
+import br.org.educacao.ai.shared.domain.exception.ConflictException;
+import br.org.educacao.ai.shared.domain.exception.ForbiddenException;
+import br.org.educacao.ai.shared.domain.exception.NotFoundException;
+import br.org.educacao.ai.shared.domain.exception.QuotaExceededException;
+import br.org.educacao.ai.shared.domain.exception.QueueFullException;
+import br.org.educacao.ai.shared.domain.exception.UnavailableException;
 import jakarta.validation.ConstraintViolationException;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -14,25 +20,59 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ProblemDetail handleValidation() {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Requisição inválida");
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.BAD_REQUEST, "Requisição inválida");
         problem.setTitle("Validação falhou");
         problem.setProperty("code", "validation_failed");
         problem.setProperty("traceId", newTraceId());
         return problem;
     }
 
-    @ExceptionHandler({ConstraintViolationException.class, HttpMessageNotReadableException.class})
+    @ExceptionHandler({ConstraintViolationException.class, HttpMessageNotReadableException.class,
+            IllegalArgumentException.class})
     ProblemDetail handleBadRequest() {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Requisição inválida");
-        problem.setProperty("code", "bad_request");
-        problem.setProperty("traceId", newTraceId());
-        return problem;
+        return problem(HttpStatus.BAD_REQUEST, "Requisição inválida", "bad_request");
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    ProblemDetail handleForbidden() {
+        return problem(HttpStatus.FORBIDDEN, "Sem permissão", "forbidden");
+    }
+
+    @ExceptionHandler(NotFoundException.class)
+    ProblemDetail handleNotFound() {
+        return problem(HttpStatus.NOT_FOUND, "Não encontrado", "not_found");
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    ProblemDetail handleConflict() {
+        return problem(HttpStatus.CONFLICT, "Conflito", "conflict");
+    }
+
+    @ExceptionHandler(QuotaExceededException.class)
+    ProblemDetail handleQuota() {
+        return problem(HttpStatus.TOO_MANY_REQUESTS, "Limite excedido", "quota_exceeded");
+    }
+
+    @ExceptionHandler(QueueFullException.class)
+    ProblemDetail handleQueueFull() {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Fila cheia, tente novamente",
+                "queue_full");
+    }
+
+    @ExceptionHandler(UnavailableException.class)
+    ProblemDetail handleUnavailable() {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Serviço indisponível", "unavailable");
     }
 
     @ExceptionHandler(Exception.class)
     ProblemDetail handleUnexpected() {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno");
-        problem.setProperty("code", "internal_error");
+        return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Erro interno", "internal_error");
+    }
+
+    private static ProblemDetail problem(HttpStatus status, String detail, String code) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setProperty("code", code);
         problem.setProperty("traceId", newTraceId());
         return problem;
     }

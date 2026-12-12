@@ -29,6 +29,35 @@ spring:
 oidc:
   issuer-uri: ${OIDC_ISSUER_URI:}
 
+identity:
+  service-url: ${IDENTITY_SERVICE_URL:http://localhost:8081}
+
+education:
+  service-url: ${EDUCATION_SERVICE_URL:http://localhost:8082}
+
+knowledge:
+  service-url: ${KNOWLEDGE_SERVICE_URL:http://localhost:8084}
+
+internal:
+  service-token: ${INTERNAL_SERVICE_TOKEN:}
+
+ai:
+  provider:
+    type: ${AI_PROVIDER_TYPE:none}
+    base-url: ${AI_PROVIDER_BASE_URL:}
+    api-key: ${AI_PROVIDER_API_KEY:}
+    model: ${AI_PROVIDER_MODEL:}
+    allowed-hosts: ${AI_PROVIDER_ALLOWED_HOSTS:}
+    timeout-seconds: ${AI_PROVIDER_TIMEOUT_SECONDS:60}
+    cost-micros-per-1k-tokens: ${AI_PROVIDER_COST_MICROS_PER_1K_TOKENS:0}
+  quota:
+    daily-token-budget: ${AI_DAILY_TOKEN_BUDGET:50000}
+    daily-request-budget: ${AI_DAILY_REQUEST_BUDGET:100}
+    max-concurrent-per-user: ${AI_MAX_CONCURRENT_PER_USER:2}
+    max-output-tokens: ${AI_MAX_OUTPUT_TOKENS:1024}
+  kafka:
+    group-id: ${AI_KAFKA_GROUP_ID:ai-service}
+
 server:
   port: 8085
   error:

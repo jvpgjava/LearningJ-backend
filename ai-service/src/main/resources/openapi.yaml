@@ -1,0 +1,273 @@
+openapi: 3.1.0
+info:
+  title: LearningJ AI Service
+  version: 1.0.0
+  description: |
+    Tutor contextual com fontes (A02-A04). Autenticação por JWT (Keycloak)
+    via gateway; o `sub` é o ID do ator. Sem provedor configurado, responde
+    o fallback extrativo offline rotulado (`provider: offline-extractive`,
+    `model: none`, `fallback: true`) — nunca apresentado como modelo real.
+    Erros seguem RFC 9457 Problem Details com `code` estável e `traceId`.
+    Gerações de autoria (A05/A06) não fazem parte desta fase.
+servers:
+  - url: http://localhost:8085
+    description: local
+  - url: http://localhost:8080
+    description: via api-gateway
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ProblemDetail:
+      type: object
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        code:
+          type: string
+          description: validation_failed, bad_request, forbidden, not_found, conflict, quota_exceeded, queue_full, unavailable, internal_error
+        traceId: {type: string}
+    ConversationResponse:
+      type: object
+      required: [id, courseId, status, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        courseId: {type: string, format: uuid}
+        lessonId: {type: [string, 'null'], format: uuid}
+        title: {type: [string, 'null']}
+        status: {type: string, enum: [ACTIVE, DELETED]}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    CitationResponse:
+      type: object
+      required: [citationId, materialId, revision, locator, revoked]
+      properties:
+        citationId: {type: string, format: uuid}
+        materialId: {type: string, format: uuid}
+        revision: {type: integer}
+        locator: {type: string}
+        revoked: {type: boolean}
+    MessageResponse:
+      type: object
+      required: [id, role, content, status, citations, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        role: {type: string, enum: [USER, ASSISTANT]}
+        content: {type: string}
+        status: {type: string, enum: [COMPLETED, INCOMPLETE, FAILED]}
+        provider: {type: [string, 'null']}
+        model: {type: [string, 'null']}
+        citations:
+          type: array
+          items: {$ref: '#/components/schemas/CitationResponse'}
+        createdAt: {type: string, format: date-time}
+    UsageResponse:
+      type: object
+      required: [periodStart, periodEnd, requestsUsed, requestBudget, tokensUsed,
+                 tokenBudget, estimatedCostMicros, provider, model, fallback]
+      properties:
+        periodStart: {type: string, format: date-time}
+        periodEnd: {type: string, format: date-time}
+        requestsUsed: {type: integer}
+        requestBudget: {type: integer}
+        tokensUsed: {type: integer}
+        tokenBudget: {type: integer}
+        estimatedCostMicros: {type: integer}
+        provider: {type: string}
+        model: {type: string}
+        fallback: {type: boolean}
+    PolicyResponse:
+      type: object
+      required: [dailyTokenBudget, dailyRequestBudget, maxConcurrentPerUser,
+                 maxOutputTokens]
+      properties:
+        dailyTokenBudget: {type: integer}
+        dailyRequestBudget: {type: integer}
+        maxConcurrentPerUser: {type: integer}
+        maxOutputTokens: {type: integer}
+        updatedAt: {type: [string, 'null'], format: date-time}
+        updatedBy: {type: [string, 'null'], format: uuid}
+paths:
+  /api/v1/ai/conversations:
+    post:
+      summary: Iniciar conversa em curso/aula com acesso autorizado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [courseId]
+              properties:
+                courseId: {type: string, format: uuid}
+                lessonId: {type: [string, 'null'], format: uuid}
+                title: {type: [string, 'null'], maxLength: 200}
+      responses:
+        '201':
+          description: Conversa criada
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationResponse'}
+        '401': {description: Sem autenticação}
+        '403': {description: Sem matrícula/acesso ao curso ou aula de outro curso}
+        '404': {description: Curso inexistente}
+        '503': {description: Education indisponível (fail-closed)}
+    get:
+      summary: Listar conversas próprias
+      parameters:
+        - name: limit
+          in: query
+          schema: {type: integer, default: 20, maximum: 100}
+      responses:
+        '200':
+          description: Conversas do ator
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/ConversationResponse'}
+  /api/v1/ai/conversations/{conversationId}:
+    get:
+      summary: Consultar conversa própria (de outro usuário é 404)
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Conversa
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConversationResponse'}
+        '404': {description: Conversa inexistente ou de outro usuário}
+    delete:
+      summary: Apagar conversa própria e seu histórico/citações
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '204': {description: Apagada}
+        '404': {description: Conversa inexistente ou de outro usuário}
+  /api/v1/ai/conversations/{conversationId}/messages:
+    get:
+      summary: Histórico paginado por cursor (ordem cronológica na página)
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: limit
+          in: query
+          schema: {type: integer, default: 20, maximum: 100}
+        - name: cursor
+          in: query
+          schema: {type: string}
+          description: nextCursor opaco da página anterior
+      responses:
+        '200':
+          description: Página do histórico
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [messages]
+                properties:
+                  messages:
+                    type: array
+                    items: {$ref: '#/components/schemas/MessageResponse'}
+                  nextCursor: {type: [string, 'null']}
+        '404': {description: Conversa inexistente ou de outro usuário}
+    post:
+      summary: |
+        Enviar pergunta e receber resposta SSE. Eventos, nesta ordem:
+        `metadata` {conversationId, userMessageId, provider, model, fallback,
+        sourceCount, replayed}; um ou mais `delta` {text}; zero ou mais
+        `citation` (CitationResponse); `done` {assistantMessageId, status,
+        promptTokens, completionTokens, estimatedCostMicros}; ou `error`
+        {code, message} em falha após o início do stream. Erros de
+        autorização/quota antes do stream são HTTP Problem Details
+        (403/404/429/503). Desconectar cancela e marca a resposta INCOMPLETE.
+        idempotencyKey repetida reproduz a resposta persistida sem nova
+        chamada nem cobrança de quota (metadata.replayed=true).
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: {type: string, maxLength: 4000}
+                action:
+                  type: [string, 'null']
+                  enum: [ASK, EXPLAIN, SUMMARIZE, EXAMPLE, null]
+                  description: Padrão ASK
+                idempotencyKey: {type: [string, 'null'], maxLength: 128}
+      responses:
+        '200':
+          description: Stream SSE (text/event-stream)
+          content:
+            text/event-stream:
+              schema: {type: string}
+        '400': {description: Conteúdo/ação inválidos}
+        '403': {description: Acesso ao curso revogado/sem matrícula}
+        '404': {description: Conversa inexistente ou de outro usuário}
+        '429': {description: Orçamento diário excedido (code quota_exceeded)}
+        '503': {description: Fila/concorrência cheia (code queue_full) ou autoridade indisponível}
+  /api/v1/ai/me/usage:
+    get:
+      summary: Consumo e quotas do dia (UTC) do usuário
+      responses:
+        '200':
+          description: Uso atual
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/UsageResponse'}
+  /api/v1/admin/ai/policies:
+    get:
+      summary: Política de quotas vigente (permissão ai:manage)
+      responses:
+        '200':
+          description: Política
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyResponse'}
+        '403': {description: Sem permissão ai:manage}
+    patch:
+      summary: Atualizar política de quotas (permissão ai:manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dailyTokenBudget, dailyRequestBudget, maxConcurrentPerUser,
+                         maxOutputTokens]
+              properties:
+                dailyTokenBudget: {type: integer, minimum: 1}
+                dailyRequestBudget: {type: integer, minimum: 1}
+                maxConcurrentPerUser: {type: integer, minimum: 1, maximum: 20}
+                maxOutputTokens: {type: integer, minimum: 64, maximum: 8192}
+      responses:
+        '200':
+          description: Política atualizada
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PolicyResponse'}
+        '400': {description: Valores fora dos limites}
+        '403': {description: Sem permissão ai:manage}
