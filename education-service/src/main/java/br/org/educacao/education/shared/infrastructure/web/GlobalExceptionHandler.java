@@ -51,17 +51,17 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(ConflictException.class)
-    ProblemDetail handleConflict() {
+    ProblemDetail handleConflict(ConflictException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Conflito");
-        problem.setProperty("code", "conflict");
+        problem.setProperty("code", exception.code());
         problem.setProperty("traceId", newTraceId());
         return problem;
     }
 
     @ExceptionHandler(UnavailableException.class)
-    ProblemDetail handleUnavailable() {
+    ProblemDetail handleUnavailable(UnavailableException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Serviço indisponível");
-        problem.setProperty("code", "unavailable");
+        problem.setProperty("code", exception.code());
         problem.setProperty("traceId", newTraceId());
         return problem;
     }

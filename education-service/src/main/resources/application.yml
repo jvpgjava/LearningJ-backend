@@ -42,6 +42,12 @@ education:
   publication:
     check-delay-ms: ${EDUCATION_PUBLICATION_CHECK_DELAY_MS:60000}
 
+learningj:
+  challenges:
+    execution-enabled: ${LEARNINGJ_CHALLENGES_EXECUTION_ENABLED:false}
+    job-ttl-minutes: ${LEARNINGJ_CHALLENGES_JOB_TTL_MINUTES:10}
+    max-queued-per-user: ${LEARNINGJ_CHALLENGES_MAX_QUEUED_PER_USER:3}
+
 server:
   port: 8082
   error:

@@ -4,7 +4,16 @@ info:
   version: 1.0.0
   description: |
     Catálogo, autoria, materiais, aprendizagem, avaliações (E06), trilhas e
-    projetos (E07) e certificados (E08). Autenticação por JWT (Keycloak);
+    projetos (E07), certificados (E08) e desafios de programação (E09).
+    Desafios: testes ocultos e solução de referência são privados e nunca
+    aparecem em DTO de aluno; versão é imutável (editar cria nova versão);
+    publicação exige revisão humana de outra pessoa + validação da solução
+    no code-runner. Enquanto o gate de segurança R04 não passar em host
+    isolado, `learningj.challenges.execution-enabled=false` (padrão) faz
+    validate/publish/submissions responderem 503 com code
+    `challenge_execution_disabled` — nenhum resultado é fingido e o
+    catálogo público fica vazio até existir desafio publicado de verdade.
+    Autenticação por JWT (Keycloak);
     o `sub` é o ID interno do ator. Rotas `/internal/**` nunca são roteadas
     publicamente. Erros seguem RFC 9457 Problem Details com `code` estável.
 servers:
@@ -23,6 +32,8 @@ tags:
     description: Materiais
   - name: creator-studio
     description: Painel do criador
+  - name: challenges
+    description: Desafios de programação, dicas e submissões (E09)
 security:
   - bearerAuth: []
 components:
@@ -605,6 +616,144 @@ components:
           type: string
         indexEligible:
           type: boolean
+
+    ChallengeContent:
+      type: object
+      description: Conteúdo completo do desafio (gestão/importação IA); hiddenTests e referenceSolution são privados
+      required: [title, difficulty, tags, objectives, statement, constraints, inputContract,
+                 outputContract, examples, starterCode, referenceSolution, publicTests,
+                 hiddenTests, expectedComplexity, hints, rationale]
+      properties:
+        title: {type: string, maxLength: 300}
+        difficulty: {type: string, enum: [EASY, MEDIUM, HARD]}
+        tags: {type: array, items: {type: string}, minItems: 1, maxItems: 10}
+        objectives: {type: array, items: {type: string}, minItems: 1, maxItems: 10}
+        statement: {type: string, maxLength: 20000}
+        constraints: {type: array, items: {type: string}, minItems: 1, maxItems: 20}
+        inputContract: {type: string}
+        outputContract: {type: string}
+        examples:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [input, output]
+            properties:
+              input: {type: string}
+              output: {type: string}
+              explanation: {type: string}
+        starterCode:
+          type: object
+          description: 'Template por linguagem da allowlist (JAVA nesta fase)'
+          additionalProperties: {type: string}
+        referenceSolution:
+          type: object
+          required: [language, code]
+          properties:
+            language: {type: string, enum: [JAVA]}
+            code: {type: string}
+        publicTests:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/ChallengeTestCase'}
+        hiddenTests:
+          type: array
+          minItems: 1
+          items: {$ref: '#/components/schemas/ChallengeTestCase'}
+        expectedComplexity: {type: string}
+        hints: {type: array, items: {type: string}, minItems: 1, maxItems: 10}
+        rationale: {type: string}
+    ChallengeTestCase:
+      type: object
+      required: [name, input, expectedOutput]
+      properties:
+        name: {type: string}
+        input: {type: string}
+        expectedOutput: {type: string}
+    PublicChallengeResponse:
+      type: object
+      description: Visão do aluno — sem hiddenTests, sem referenceSolution, sem hints (só hintsCount)
+      required: [id, status, version, title, difficulty, statement, executionEnabled]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string, enum: [PUBLISHED]}
+        version: {type: integer}
+        title: {type: string}
+        difficulty: {type: string, enum: [EASY, MEDIUM, HARD]}
+        tags: {type: array, items: {type: string}}
+        objectives: {type: array, items: {type: string}}
+        statement: {type: string}
+        constraints: {type: array, items: {type: string}}
+        inputContract: {type: string}
+        outputContract: {type: string}
+        examples: {type: array, items: {type: object, additionalProperties: true}}
+        starterCode: {type: object, additionalProperties: {type: string}}
+        publicTests:
+          type: array
+          items: {$ref: '#/components/schemas/ChallengeTestCase'}
+        expectedComplexity: {type: string}
+        hintsCount: {type: integer}
+        timeLimitMs: {type: integer}
+        memoryLimitMb: {type: integer}
+        maxCodeBytes: {type: integer}
+        executionEnabled: {type: boolean, description: 'false enquanto o gate R04 não passar; UI não deve habilitar submissão'}
+    ManageChallengeResponse:
+      type: object
+      required: [id, ownerId, status, version, validationStatus, content, executionEnabled]
+      properties:
+        id: {type: string, format: uuid}
+        ownerId: {type: string, format: uuid}
+        status: {type: string, enum: [DRAFT, IN_REVIEW, APPROVED, REJECTED, PUBLISHED]}
+        version: {type: integer}
+        publishedVersion: {type: [integer, 'null']}
+        validationStatus: {type: string, enum: [NOT_VALIDATED, PENDING, PASSED, FAILED]}
+        validatedVersion: {type: [integer, 'null']}
+        content: {$ref: '#/components/schemas/ChallengeContent'}
+        timeLimitMs: {type: integer}
+        memoryLimitMb: {type: integer}
+        maxCodeBytes: {type: integer}
+        executionEnabled: {type: boolean}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    SubmissionResponse:
+      type: object
+      description: Submissão do próprio aluno; resultados ocultos só como contagem
+      required: [id, challengeId, challengeVersion, language, status]
+      properties:
+        id: {type: string, format: uuid}
+        challengeId: {type: string, format: uuid}
+        challengeVersion: {type: integer}
+        language: {type: string, enum: [JAVA]}
+        code: {type: string}
+        status: {type: string, enum: [QUEUED, RUNNING, COMPLETED]}
+        verdict: {type: [string, 'null'], enum: [ACCEPTED, WRONG_ANSWER, COMPILE_ERROR, RUNTIME_ERROR, TIME_LIMIT, MEMORY_LIMIT, INTERNAL_ERROR, null]}
+        stdout: {type: [string, 'null']}
+        stderr: {type: [string, 'null']}
+        runtimeMs: {type: [integer, 'null']}
+        memoryKb: {type: [integer, 'null']}
+        publicTestResults:
+          type: array
+          items:
+            type: object
+            properties:
+              name: {type: string}
+              passed: {type: boolean}
+              hidden: {type: boolean}
+        hiddenTestsPassed: {type: integer}
+        hiddenTestsTotal: {type: integer}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    ImportedDraftResponse:
+      type: object
+      required: [id, kind, status, content]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [QUIZ, LESSON_DRAFT, FLASHCARDS, SUMMARY, STUDY_PLAN, CHALLENGE]}
+        status: {type: string, enum: [DRAFT]}
+        challengeId: {type: [string, 'null'], format: uuid}
+        content: {type: object, additionalProperties: true}
+        answerKey: {type: [array, 'null'], items: {type: object, additionalProperties: true}}
+        createdAt: {type: string, format: date-time}
 paths:
   /api/v1/creator/courses/{courseId}/questions:
     post:
@@ -1436,3 +1585,317 @@ paths:
       responses:
         '201':
           description: Criado
+
+  /api/v1/challenges:
+    get:
+      tags: [challenges]
+      summary: Catálogo público de desafios publicados (vazio até o gate R04 permitir publicar)
+      parameters:
+        - name: limit
+          in: query
+          schema: {type: integer, default: 20, maximum: 100}
+      responses:
+        '200':
+          description: Desafios publicados
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/PublicChallengeResponse'}
+  /api/v1/challenges/{challengeId}:
+    get:
+      tags: [challenges]
+      summary: Detalhe público do desafio (sem testes ocultos nem solução)
+      parameters:
+        - name: challengeId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Desafio publicado
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PublicChallengeResponse'}
+        '404': {description: Inexistente ou não publicado}
+  /api/v1/challenges/{challengeId}/hints/{level}:
+    get:
+      tags: [challenges]
+      summary: Dica progressiva por nível (1..hintsCount), sem vazar ocultos
+      parameters:
+        - name: challengeId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: level
+          in: path
+          required: true
+          schema: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: Dica do nível
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challengeId, level, hint]
+                properties:
+                  challengeId: {type: string, format: uuid}
+                  level: {type: integer}
+                  hint: {type: string}
+        '404': {description: Desafio não publicado ou nível inexistente}
+  /api/v1/creator/challenges:
+    post:
+      tags: [challenges]
+      summary: Criar desafio rascunho (permissão challenge:manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: {$ref: '#/components/schemas/ChallengeContent'}
+                timeLimitMs: {type: integer, minimum: 100, maximum: 10000, default: 2000}
+                memoryLimitMb: {type: integer, minimum: 16, maximum: 1024, default: 256}
+                maxCodeBytes: {type: integer, minimum: 1024, maximum: 262144, default: 65536}
+      responses:
+        '201':
+          description: Rascunho criado (versão 1)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManageChallengeResponse'}
+        '400': {description: Conteúdo/limites inválidos ou linguagem fora da allowlist}
+        '403': {description: Sem permissão challenge:manage}
+    get:
+      tags: [challenges]
+      summary: Meus desafios (gestão)
+      parameters:
+        - name: limit
+          in: query
+          schema: {type: integer, default: 20, maximum: 100}
+      responses:
+        '200':
+          description: Desafios do dono
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/ManageChallengeResponse'}
+        '403': {description: Sem permissão challenge:manage}
+  /api/v1/creator/challenges/{challengeId}:
+    get:
+      tags: [challenges]
+      summary: Detalhe de gestão (dono ou revisor com desafio IN_REVIEW)
+      parameters:
+        - name: challengeId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Desafio com conteúdo completo
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManageChallengeResponse'}
+        '403': {description: Sem permissão challenge:manage}
+        '404': {description: Inexistente ou de outro autor fora de revisão}
+    put:
+      tags: [challenges]
+      summary: Editar criando nova versão imutável (invalida validação anterior)
+      parameters:
+        - name: challengeId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [content]
+              properties:
+                content: {$ref: '#/components/schemas/ChallengeContent'}
+                timeLimitMs: {type: integer, minimum: 100, maximum: 10000}
+                memoryLimitMb: {type: integer, minimum: 16, maximum: 1024}
+                maxCodeBytes: {type: integer, minimum: 1024, maximum: 262144}
+      responses:
+        '200':
+          description: Nova versão criada
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManageChallengeResponse'}
+        '400': {description: Conteúdo inválido}
+        '403': {description: Sem permissão challenge:manage}
+        '404': {description: Inexistente ou de outro autor}
+  /api/v1/creator/challenges/{challengeId}/submit-review:
+    post:
+      tags: [challenges]
+      summary: Enviar rascunho para revisão humana
+      parameters:
+        - name: challengeId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: IN_REVIEW
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManageChallengeResponse'}
+        '404': {description: Inexistente ou de outro autor}
+        '409': {description: 'code invalid_challenge_state'}
+  /api/v1/creator/challenges/{challengeId}/review:
+    post:
+      tags: [challenges]
+      summary: Revisão humana por outra pessoa com challenge:manage (autor não se aprova)
+      parameters:
+        - name: challengeId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [approve]
+              properties:
+                approve: {type: boolean}
+                note: {type: string, maxLength: 1000}
+      responses:
+        '200':
+          description: APPROVED ou REJECTED
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManageChallengeResponse'}
+        '403': {description: Sem permissão ou autor revisando o próprio desafio}
+        '409': {description: 'code invalid_challenge_state'}
+  /api/v1/creator/challenges/{challengeId}/validate:
+    post:
+      tags: [challenges]
+      summary: Validar solução de referência e testes no runner (202; 503 enquanto R04 não passar)
+      parameters:
+        - name: challengeId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '202':
+          description: Job de validação enfileirado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [challengeId, jobRef, status, expiresAt]
+                properties:
+                  challengeId: {type: string, format: uuid}
+                  jobRef: {type: string, format: uuid}
+                  status: {type: string, enum: [QUEUED]}
+                  expiresAt: {type: string, format: date-time}
+        '403': {description: Sem permissão challenge:manage}
+        '404': {description: Inexistente ou sem acesso}
+        '503': {description: 'code challenge_execution_disabled'}
+  /api/v1/creator/challenges/{challengeId}/publish:
+    post:
+      tags: [challenges]
+      summary: Publicar (exige APPROVED + validação PASSED da versão atual; 503 enquanto R04 não passar)
+      parameters:
+        - name: challengeId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: PUBLISHED
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ManageChallengeResponse'}
+        '403': {description: Sem permissão challenge:manage}
+        '404': {description: Inexistente ou de outro autor}
+        '409': {description: 'code invalid_challenge_state ou challenge_validation_required'}
+        '503': {description: 'code challenge_execution_disabled'}
+  /api/v1/challenges/{challengeId}/submissions:
+    post:
+      tags: [challenges]
+      summary: Submeter código (202; 503 enquanto R04 não passar, sem fingir resultado)
+      parameters:
+        - name: challengeId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+        - name: Idempotency-Key
+          in: header
+          required: false
+          schema: {type: string, maxLength: 128}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                language: {type: string, enum: [JAVA], default: JAVA}
+                code: {type: string, maxLength: 262144}
+      responses:
+        '202':
+          description: Submissão QUEUED
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SubmissionResponse'}
+        '400': {description: Linguagem fora da allowlist ou código acima do limite}
+        '404': {description: Desafio não publicado}
+        '409': {description: 'code idempotency_conflict'}
+        '503': {description: 'code challenge_execution_disabled ou submission_queue_full'}
+  /api/v1/submissions:
+    get:
+      tags: [challenges]
+      summary: Minhas submissões
+      parameters:
+        - name: limit
+          in: query
+          schema: {type: integer, default: 20, maximum: 100}
+      responses:
+        '200':
+          description: Submissões do aluno
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/SubmissionResponse'}
+  /api/v1/submissions/{submissionId}:
+    get:
+      tags: [challenges]
+      summary: Resultado da própria submissão (ocultos só como contagem)
+      parameters:
+        - name: submissionId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Submissão
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SubmissionResponse'}
+        '404': {description: Inexistente ou de outro usuário}
+  /api/v1/creator/ai-drafts:
+    get:
+      tags: [challenges]
+      summary: Rascunhos importados da IA (A05/A06), sempre DRAFT
+      parameters:
+        - name: limit
+          in: query
+          schema: {type: integer, default: 20, maximum: 100}
+      responses:
+        '200':
+          description: Rascunhos do dono
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/ImportedDraftResponse'}
