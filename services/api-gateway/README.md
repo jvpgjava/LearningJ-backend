@@ -1,4 +1,8 @@
-# API Gateway / BFF
+<p align="center"><strong>LearningJ · API Gateway / BFF</strong></p>
+<p align="center"><em>A porta de entrada segura: sessão web, CSRF, limites e roteamento para os serviços.</em></p>
+<p align="center"><a href="../../README.md">← Voltar ao README principal</a></p>
+
+---
 
 [Arquitetura e critérios comuns](../../README.md). Porta 8080. Java 27/Spring Boot 4.2/Spring Cloud Gateway 2026.0 WebFlux, Spring Security, Redis. Inspirado nos controles de admissão do gateway Énóis, não em seu código Go. Gateway técnico sem domínio de negócio; organização por responsabilidades e portas/adapters onde houver política real, sem arquitetura cerimonial. Nginx termina TLS e encaminha para gateway. OIDC do Keycloak tem hostname público próprio; admin Keycloak é privado.
 

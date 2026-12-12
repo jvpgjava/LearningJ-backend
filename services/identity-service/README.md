@@ -1,4 +1,8 @@
-# Identity Service
+<p align="center"><strong>LearningJ · Identity Service</strong></p>
+<p align="center"><em>Quem você é na plataforma: perfil, papéis e organizações, com o Keycloak cuidando das credenciais.</em></p>
+<p align="center"><a href="../../README.md">← Voltar ao README principal</a></p>
+
+---
 
 [Arquitetura e critérios comuns](../../README.md). Java 27, Spring Boot, PostgreSQL, Flyway, Kafka, Keycloak. Porta 8081. Dono dos perfis e autorizações de negócio; Keycloak é dono de credenciais e sessões OIDC. Não implementar outro servidor OAuth nem armazenar senhas na aplicação.
 

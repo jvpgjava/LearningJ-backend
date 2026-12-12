@@ -1,4 +1,8 @@
-# Knowledge Service — ingestão, ONNX e pgvector
+<p align="center"><strong>LearningJ · Knowledge Service</strong></p>
+<p align="center"><em>Documentos indexados com embeddings locais para o tutor responder citando fontes (F04).</em></p>
+<p align="center"><a href="../../README.md">← Voltar ao README principal</a></p>
+
+---
 
 [Arquitetura e critérios comuns](../../README.md). Porta 8084, privada exceto status autorizado. Java 27/Spring AI 2.1, ONNX Runtime embutido no processo Java, PostgreSQL + pgvector, Kafka, Tika e parser PDF; OCR opcional em processo restrito. Sem API key generativa. Responsável por recuperar evidências, não por redigir resposta final.
 

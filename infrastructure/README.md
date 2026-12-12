@@ -1,4 +1,8 @@
-# Infraestrutura — VPS, Jenkins e operação sem Docker
+<p align="center"><strong>LearningJ · Infraestrutura</strong></p>
+<p align="center"><em>VPS, Jenkins e operação sem Docker — a casa onde o LearningJ roda.</em></p>
+<p align="center"><a href="../README.md">← Voltar ao README principal</a></p>
+
+---
 
 [Arquitetura e critérios comuns](../README.md). Deploy inicial por processos Linux/systemd, Nginx, artefatos JAR e build Angular. Kafka KRaft, PostgreSQL/pgvector, Redis, Keycloak e storage S3 compatível, instalados nativamente ou gerenciados. Sem Docker, Kubernetes, Testcontainers ou GitHub Actions como requisito. Jenkins é CI/CD. Configuração real e scripts serão criados nas fases; este documento não é um deploy pronto.
 

@@ -1,4 +1,8 @@
-# Education Service
+<p align="center"><strong>LearningJ · Education Service</strong></p>
+<p align="center"><em>O coração do aprendizado: cursos, materiais, avaliações, trilhas e certificados.</em></p>
+<p align="center"><a href="../../README.md">← Voltar ao README principal</a></p>
+
+---
 
 [Arquitetura e critérios comuns](../../README.md). Porta 8082. Java 27/Spring Boot/PostgreSQL/Kafka. Dono de conteúdo educacional, materiais, avaliações, aprendizagem e desafios. Nenhuma credencial de modelo neste serviço. Autorizações consultam Identity e propriedade local.
 

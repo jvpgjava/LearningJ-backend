@@ -1,4 +1,8 @@
-# Community Service
+<p align="center"><strong>LearningJ · Community Service</strong></p>
+<p align="center"><em>A vida social do LearningJ: feed, blog, fórum e moderação (fundação pronta, F06 a caminho).</em></p>
+<p align="center"><a href="../../README.md">← Voltar ao README principal</a></p>
+
+---
 
 [Arquitetura e critérios comuns](../../README.md). Porta 8083. Serviço modular hexagonal: rede social, blog, fórum, moderação, notificações, gamificação e temas. Não duplicar perfis autoritativos do Identity ou cursos do Education; manter projeções mínimas e links por IDs.
 

@@ -1,4 +1,8 @@
-# AI Service — inteligência artificial generativa
+<p align="center"><strong>LearningJ · AI Service</strong></p>
+<p align="center"><em>Inteligência generativa com quotas justas — nunca atrás de paywall de conteúdo (F04).</em></p>
+<p align="center"><a href="../../README.md">← Voltar ao README principal</a></p>
+
+---
 
 [Arquitetura e critérios comuns](../../README.md). Porta 8085. Spring AI 2.1, Java 27, PostgreSQL, Redis, Kafka. Único serviço com a chave da API parceira. Não hospeda embeddings nem acessa tabelas pgvector: recupera fontes autorizadas via Knowledge. Domínio independente do Spring AI e do fornecedor; a implementação concreta fica no adapter.
 

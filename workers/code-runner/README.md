@@ -1,4 +1,8 @@
-# Code Runner — worker auxiliar isolado
+<p align="center"><strong>LearningJ · Code Runner</strong></p>
+<p align="center"><em>Execução isolada de código de aluno, em host separado e só após o gate de segurança (F05).</em></p>
+<p align="center"><a href="../../README.md">← Voltar ao README principal</a></p>
+
+---
 
 [Arquitetura e critérios comuns](../../README.md). Não é um sexto domínio de negócio. Education mantém desafios, submissões e resultados. Worker consome jobs e executa código não confiável. Não habilitar botão de execução/submissão em produção antes de validar isolamento em host separado. Sem Docker nesta etapa.
 
