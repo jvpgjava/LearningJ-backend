@@ -6,3 +6,7 @@ logging:
   level:
     root: WARN
     br.org.educacao: INFO
+
+knowledge:
+  embedding:
+    provider: ${KNOWLEDGE_EMBEDDING_PROVIDER:onnx}

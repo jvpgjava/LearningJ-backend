@@ -1,0 +1,176 @@
+openapi: 3.1.0
+info:
+  title: LearningJ Knowledge Service
+  version: 1.0.0
+  description: |
+    Ingestão/indexação de materiais validados (K02-K05) e retrieval seguro
+    para o tutor. Rotas públicas só via gateway (index-status/reindex);
+    `/internal/**` exige X-Service-Token e nunca é roteada publicamente.
+    Erros seguem RFC 9457 Problem Details com `code` estável e `traceId`.
+    Embeddings: provider determinístico offline em dev/testes
+    (modelVersion `deterministic-hash-v1`); produção usa ONNX local
+    (provider=onnx) — benchmark/recall e pgvector ainda não validados.
+servers:
+  - url: http://localhost:8084
+    description: local
+  - url: http://localhost:8080
+    description: via api-gateway (somente rotas públicas)
+security:
+  - bearerAuth: []
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ProblemDetail:
+      type: object
+      properties:
+        type: {type: string}
+        title: {type: string}
+        status: {type: integer}
+        detail: {type: string}
+        code:
+          type: string
+          description: validation_failed, bad_request, forbidden, not_found, conflict, quota_exceeded, unavailable, internal_error
+        traceId: {type: string}
+    IndexStatusResponse:
+      type: object
+      required: [materialId, courseId, state, chunkCount]
+      properties:
+        materialId: {type: string, format: uuid}
+        courseId: {type: string, format: uuid}
+        revision:
+          type: [integer, 'null']
+          description: Revisão do índice; null quando NOT_INDEXED
+        state:
+          type: string
+          enum: [NOT_INDEXED, RECEIVED, EXTRACTING, EMBEDDING, INDEXED, FAILED, REVOKED]
+        jobStatus:
+          type: [string, 'null']
+          enum: [RECEIVED, EXTRACTING, EMBEDDING, INDEXED, FAILED, REVOKED, null]
+        attempt: {type: [integer, 'null']}
+        failureCode:
+          type: [string, 'null']
+          description: NOT_ELIGIBLE, REVOKED, CHECKSUM_MISMATCH, CONTENT_UNAVAILABLE, CONTENT_TOO_LARGE, UNSUPPORTED_FORMAT, CORRUPT_FILE, EMPTY_DOCUMENT, EMBEDDING_FAILED
+        chunkCount: {type: integer}
+        modelVersion: {type: [string, 'null']}
+        updatedAt: {type: [string, 'null'], format: date-time}
+    ReindexResponse:
+      type: object
+      required: [jobId, materialId, revision, status, statusUrl]
+      properties:
+        jobId: {type: string, format: uuid}
+        materialId: {type: string, format: uuid}
+        revision: {type: integer}
+        status: {type: string}
+        statusUrl: {type: string}
+    RetrievalRequest:
+      type: object
+      required: [actorId, courseId, query]
+      properties:
+        actorId: {type: string, format: uuid}
+        courseId: {type: string, format: uuid}
+        lessonId: {type: [string, 'null'], format: uuid}
+        organizationId: {type: [string, 'null'], format: uuid}
+        query: {type: string, maxLength: 2000}
+        topK:
+          type: [integer, 'null']
+          description: Limitado ao intervalo 1..20 (clamp); padrão 5
+    RetrievalResponse:
+      type: object
+      required: [courseId, chunks]
+      properties:
+        courseId: {type: string, format: uuid}
+        chunks:
+          type: array
+          items:
+            type: object
+            required: [citationId, materialId, revision, courseId, locator, text, score]
+            properties:
+              citationId: {type: string, format: uuid}
+              materialId: {type: string, format: uuid}
+              revision: {type: integer}
+              courseId: {type: string, format: uuid}
+              locator: {type: string, example: 'seção: Fotossíntese'}
+              text: {type: string}
+              score: {type: number}
+paths:
+  /api/v1/materials/{materialId}/index-status:
+    get:
+      summary: Status de indexação (dono/colaborador do curso; demais recebem 404)
+      parameters:
+        - name: materialId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: Status atual
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IndexStatusResponse'}
+        '401': {description: Sem autenticação}
+        '404': {description: Material inexistente ou sem permissão de edição}
+        '503': {description: Education indisponível (fail-closed)}
+  /api/v1/creator/materials/{materialId}/reindex:
+    post:
+      summary: Reindexar material validado e elegível (202; quota 3/hora/material)
+      parameters:
+        - name: materialId
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '202':
+          description: Job aceito (ou job ativo existente)
+          headers:
+            Location:
+              schema: {type: string}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReindexResponse'}
+        '401': {description: Sem autenticação}
+        '404': {description: Material inexistente, sem permissão ou não elegível}
+        '429': {description: Quota de reindexação excedida (code quota_exceeded)}
+        '503': {description: Education indisponível (fail-closed)}
+  /internal/v1/retrieval:
+    post:
+      summary: Retrieval autorizado para o ai-service (X-Service-Token)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RetrievalRequest'}
+      responses:
+        '200':
+          description: Chunks autorizados ordenados por score (pode ser vazio)
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RetrievalResponse'}
+        '400': {description: Query inválida}
+        '401': {description: Token de serviço ausente/inválido}
+        '403': {description: Ator sem acesso ao curso/aula}
+        '404': {description: Curso inexistente}
+        '503': {description: Autoridade indisponível; nenhum contexto liberado}
+  /internal/v1/ingestion/metrics:
+    get:
+      summary: Métricas de jobs/documentos (X-Service-Token)
+      security: []
+      responses:
+        '200':
+          description: Contagens por status e idade do job ativo mais antigo
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobsByStatus:
+                    type: object
+                    additionalProperties: {type: integer}
+                  indexedDocuments: {type: integer}
+                  revokedDocuments: {type: integer}
+                  oldestActiveJobAgeSeconds: {type: [integer, 'null']}
+        '401': {description: Token de serviço ausente/inválido}
