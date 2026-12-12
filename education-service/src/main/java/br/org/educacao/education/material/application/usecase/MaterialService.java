@@ -130,7 +130,10 @@ public class MaterialService implements MaterialUseCase {
             outbox.publish(materialId, "material", "education.material.validated.v1",
                     "{\"materialId\":\"" + materialId + "\",\"courseId\":\""
                             + material.courseId() + "\",\"indexEligible\":"
-                            + material.indexEligible() + "}");
+                            + material.indexEligible()
+                            + ",\"storageKey\":\"" + material.storageKey()
+                            + "\",\"checksumSha256\":\"" + material.checksumSha256()
+                            + "\",\"mimeType\":\"" + material.mimeType() + "\"}");
         }
         return updated;
     }

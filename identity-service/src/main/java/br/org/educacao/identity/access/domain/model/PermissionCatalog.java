@@ -20,7 +20,8 @@ public final class PermissionCatalog {
             "invitation:manage",
             "user:manage",
             "audit:read",
-            "content:moderate");
+            "content:moderate",
+            "ai:manage");
 
     private PermissionCatalog() {
     }

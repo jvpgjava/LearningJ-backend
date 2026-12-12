@@ -43,9 +43,11 @@ public class InternalMaterialController {
                 .orElseThrow(() -> new br.org.educacao.education.shared.domain.exception
                         .NotFoundException("material não encontrado"));
         boolean validated = material.status().name().equals("VALIDATED");
-        return new MaterialAccessResponse(materialId, material.status().name(),
-                material.indexEligible(),
+        return new MaterialAccessResponse(materialId, material.courseId(), material.ownerId(),
+                material.status().name(), material.indexEligible(),
                 validated ? material.storageKey() : null,
-                validated ? material.checksumSha256() : null);
+                validated ? material.checksumSha256() : null,
+                material.fileName(), material.mimeType(), material.sizeBytes(),
+                material.license());
     }
 }
