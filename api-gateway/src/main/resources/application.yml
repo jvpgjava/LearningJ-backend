@@ -41,12 +41,17 @@ spring:
               predicates:
                 - Path=/api/v1/materials/*/index-status
                 - Method=GET
+              filters:
+                - RateLimit=60,60,SUBJECT_ROUTE,true
               order: 5
             - id: knowledge-reindex
               uri: ${KNOWLEDGE_SERVICE_URL:http://localhost:8084}
               predicates:
                 - Path=/api/v1/creator/materials/*/reindex
                 - Method=POST
+              filters:
+                - RateLimit=10,60,SUBJECT_ROUTE,true
+                - ConcurrencyLimit=5
               order: 6
             - id: identity-me
               uri: ${IDENTITY_SERVICE_URL:http://localhost:8081}

@@ -67,6 +67,19 @@ class RouteTest {
         assertEquals(17, byId.get("identity-admin-audit").getOrder());
         assertTrue(byId.get("identity-me").getPredicate().toString()
                 .contains("/api/v1/me/logout"));
+        assertEquals("http://localhost:8084", byId.get("knowledge-reindex").getUri().toString());
+        assertEquals(6, byId.get("knowledge-reindex").getOrder());
+        assertTrue(byId.get("knowledge-reindex").getPredicate().toString()
+                .contains("/api/v1/creator/materials/*/reindex"));
+        assertEquals("http://localhost:8085", byId.get("ai").getUri().toString());
+        assertEquals(60, byId.get("ai").getOrder());
+        assertTrue(byId.get("ai").getPredicate().toString().contains("/api/v1/ai"));
+        assertEquals("http://localhost:8085", byId.get("ai-admin").getUri().toString());
+        assertTrue(byId.get("ai-admin").getPredicate().toString()
+                .contains("/api/v1/admin/ai"));
+        assertTrue(byId.get("ai").getFilters().toString().contains("RateLimit"));
+        assertTrue(byId.get("knowledge-reindex").getFilters().toString()
+                .contains("RateLimit"));
         assertTrue(routes.stream().noneMatch(route ->
                 route.getPredicate().toString().contains("/internal")
                         || route.getPredicate().toString().contains("/actuator")));
