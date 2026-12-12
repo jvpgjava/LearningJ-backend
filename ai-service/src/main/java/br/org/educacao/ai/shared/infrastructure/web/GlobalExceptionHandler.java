@@ -45,8 +45,8 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(ConflictException.class)
-    ProblemDetail handleConflict() {
-        return problem(HttpStatus.CONFLICT, "Conflito", "conflict");
+    ProblemDetail handleConflict(ConflictException exception) {
+        return problem(HttpStatus.CONFLICT, "Conflito", exception.code());
     }
 
     @ExceptionHandler(QuotaExceededException.class)
@@ -61,8 +61,8 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(UnavailableException.class)
-    ProblemDetail handleUnavailable() {
-        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Serviço indisponível", "unavailable");
+    ProblemDetail handleUnavailable(UnavailableException exception) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, "Serviço indisponível", exception.code());
     }
 
     @ExceptionHandler(Exception.class)
